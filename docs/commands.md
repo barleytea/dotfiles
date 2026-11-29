@@ -105,7 +105,26 @@ NixOS側には`home-manager-apply`相当のターゲットはない。Home Manag
 | `make mise-list` | ツール一覧 |
 | `make mise-config` | miseの設定表示 |
 
-Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。Nixが管理する`review-*`と`imozuru`、`imozuru-x`は維持され、全件同期では管理対象スキルやスキル内の古いファイルも整理される。
+Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。有効なNix store symlinkはHome Manager管理として維持し、スキル本体は同期で置き換えず、互換リンクは維持する。Home ManagerはTypeSafe AI skillを固定コミットから配布する。全件同期ではmise管理対象スキルやスキル内の古いファイルも整理される。
+
+#### TypeSafe AI skillのHome Manager移行
+
+`~/.agents/skills/typesafe-ai`が実ディレクトリの場合は、Home Manager適用前に管理対象外のバックアップ先へ日時付きの一意な名前で退避する。退避前に`mise run agent-skills`を実行しない。バックアップ先がすでに存在する場合は別の名前を選び、既存の退避先を上書きしない。
+
+```sh
+backup_root="${HOME}/.local/share/dotfiles-backups"
+backup_path="${backup_root}/typesafe-ai-$(date +%Y%m%dT%H%M%S%z)"
+mkdir -p "${backup_root}"
+if [[ -e "${backup_path}" || -L "${backup_path}" ]]; then
+    echo "Backup path already exists: ${backup_path}" >&2
+    false
+else
+    mv "${HOME}/.agents/skills/typesafe-ai" "${backup_path}"
+    printf 'Backed up typesafe-ai to %s\n' "${backup_path}"
+fi
+```
+
+移動後にHome Managerを適用し、`~/.agents/skills/typesafe-ai`がHome Manager管理のsymlinkであることと、参照先に有効な`SKILL.md`があることを確認する。実際に使ったバックアップパスと検証結果をOrca Home item #32に記録する。
 
 ```sh
 # dotfiles のリポジトリルートから実行
