@@ -37,12 +37,6 @@ native_skill_roots=(
     "${HOME}/.codex/skills"
     "${HOME}/.cursor/skills"
 )
-skill_names=()
-for skill_spec in "${skill_specs[@]}"; do
-    IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
-    skill_names+=("${skill_name}")
-done
-
 is_managed_skill() {
     local requested_name="$1"
     local managed_name
@@ -63,11 +57,31 @@ is_managed_link() {
     return 1
 }
 
+is_nix_managed_skill() {
+    local skill_path="$1"
+    local store_path
+    [[ -L "${skill_path}" && -f "${skill_path}/SKILL.md" ]] || return 1
+    store_path="$(readlink "${skill_path}")"
+    [[ "${store_path}" == /nix/store/* ]]
+}
+
+syncable_specs=()
+skill_names=()
+for skill_spec in "${skill_specs[@]}"; do
+    IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
+    if is_nix_managed_skill "${skills_root}/${skill_name}"; then
+        echo "Agent Skill ${skill_name} is managed by Home Manager; skipping sync." >&2
+        continue
+    fi
+    syncable_specs+=("${skill_spec}")
+    skill_names+=("${skill_name}")
+done
+
 selected_specs=()
 should_prune=true
 case "${mode}" in
     sync|--ensure)
-        selected_specs=("${skill_specs[@]}")
+        selected_specs=("${syncable_specs[@]}")
         ;;
     --only)
         requested_skill="${2:-}"
@@ -75,13 +89,20 @@ case "${mode}" in
             echo "Usage: mise run agent-skills --only <skill-name>" >&2
             exit 2
         fi
-        for skill_spec in "${skill_specs[@]}"; do
+        for skill_spec in "${syncable_specs[@]}"; do
             IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
             if [[ "${skill_name}" == "${requested_skill}" ]]; then
                 selected_specs+=("${skill_spec}")
             fi
         done
         if [[ ${#selected_specs[@]} -eq 0 ]]; then
+            for skill_spec in "${skill_specs[@]}"; do
+                IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
+                if [[ "${skill_name}" == "${requested_skill}" ]] \
+                    && is_nix_managed_skill "${skills_root}/${skill_name}"; then
+                    exit 0
+                fi
+            done
             echo "Error: ${requested_skill} is not declared in this task." >&2
             exit 2
         fi

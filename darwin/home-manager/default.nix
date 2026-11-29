@@ -32,6 +32,7 @@ in {
     "${shared}/home/sheldon"
     "${shared}/home/starship"
     "${shared}/home/tmux"
+    "${shared}/home/typesafe-ai"
     "${shared}/home/yazi"
     "${shared}/home/zed"
     # OS 固有・差分ありモジュール
