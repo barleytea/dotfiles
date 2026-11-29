@@ -1,23 +1,17 @@
 # Home Kubernetes 運用
 
-この文書は、単一ノードの NixOS に k3s、Flux、Tailscale Kubernetes
-Operator、Jellyfin を導入・運用する手順をまとめる。設定の正本は NixOS 側が
-[`nixos/`](../nixos/)、Kubernetes 側が [`kubernetes/`](../kubernetes/) である。
+この文書では、単一ノードのNixOSにk3s、Flux、Tailscale Kubernetes Operator、Jellyfinを導入・運用する手順をまとめる。設定の管理元はNixOS側が[`nixos/`](../nixos/)、Kubernetes側が[`kubernetes/`](../kubernetes/)である。
 
-OAuth client secret、age 秘密鍵、GitHub token をリポジトリ・シェル履歴・画面共有
-へ残さないこと。
+OAuth client secret、age秘密鍵、GitHub tokenはリポジトリ、シェル履歴、画面共有へ残さない。
 
 ## 目的と採用理由
 
-この構成は可用性を最優先する本番クラスタではない。停止を許容する一台の
-ホームサーバで、Kubernetes と GitOps を学びながら、Jellyfin を安全に
-運用することが目的である。
+この構成は可用性を最優先する本番クラスタではない。停止を許容する一台のホームサーバーで、KubernetesとGitOpsを学びながらJellyfinを安全に運用することを目的としている。
 
-- k3s は NixOS の `services.k3s` で管理でき、単一ノードで小さく始められる。
-- Flux は Kubernetes リソースの変更を Git から再現可能にする。
-- Tailscale Ingress は Jellyfin を tailnet 内だけに公開する。Funnel は使わない。
-- Jellyfin はメディアを閲覧・視聴するためのアプリであり、ファイルを置く入口
-  は既存の SMB/NFS のままにする。
+- k3sはNixOSの`services.k3s`で管理でき、単一ノードで小さく始められる
+- FluxはKubernetesリソースの変更をGitから再現可能にする
+- Tailscale IngressはJellyfinをtailnet内だけに公開する（Funnelは使わない）
+- Jellyfinはメディアの閲覧・視聴に専念させ、ファイル配置の入口は既存のSMB/NFSのまま維持する
 
 ```text
 メディアを追加する端末 ── SMB/NFS ──> /mnt/sda1/shares/media
@@ -29,36 +23,29 @@ tailnet の視聴端末 ── HTTPS ───────────> Jellyfin
 
 | 層 | 管理対象 | 管理しないもの |
 |---|---|---|
-| NixOS | k3s、マウント、ホスト側ディレクトリ、SSH、Tailscale | Kubernetes の Deployment / Ingress |
-| Flux | namespace、Tailscale Operator、Jellyfin | k3s 本体、ホスト上のファイル権限 |
-| Jellyfin | `/media` の索引・視聴、`/config` の設定 | メディア原本の書換え |
-| 手動・Git 外 | 初回 Flux bootstrap、age 秘密鍵、Tailscale OAuth secret | 平文秘密情報のコミット |
+| NixOS | k3s、マウント、ホスト側ディレクトリ、SSH、Tailscale | KubernetesのDeployment / Ingress |
+| Flux | namespace、Tailscale Operator、Jellyfin | k3s本体、ホスト上のファイル権限 |
+| Jellyfin | `/media`の索引・視聴、`/config`の設定 | メディア原本の書換え |
+| 手動・Git外 | 初回Flux bootstrap、age秘密鍵、Tailscale OAuth secret | 平文秘密情報のコミット |
 
 | パス | 用途 | 取扱い |
 |---|---|---|
-| `/mnt/sda1/shares/media` | メディア原本 | Jellyfin からは読み取り専用 |
-| `/mnt/sda1/k3s/storage` | local-path PVC の保存先 | 単一ノード専用。別ノードへ移動できない |
-| `/mnt/sda1/k3s/jellyfin/config` | Jellyfin の設定・DB | バックアップ必須 |
+| `/mnt/sda1/shares/media` | メディア原本 | Jellyfinからは読み取り専用 |
+| `/mnt/sda1/k3s/storage` | local-path PVCの保存先 | 単一ノード専用。別ノードへ移動できない |
+| `/mnt/sda1/k3s/jellyfin/config` | Jellyfinの設定・DB | バックアップ必須 |
 | `/mnt/sda1/k3s/jellyfin/cache` | サムネイル等のキャッシュ | 再生成可能。初期バックアップ対象外 |
 
-`/mnt/sda1` と `/mnt/sdb1` は同一マシン内である。二台のディスクに分かれていても
-盗難、火災、電源事故、ホスト故障を防げない。重要なデータを守るには、復元試験を
-済ませた暗号化済みのオフサイトバックアップを別途用意する。
+`/mnt/sda1`と`/mnt/sdb1`は同一マシン内にある。二台のディスクに分かれていても盗難、火災、電源事故、ホスト故障は防げない。重要なデータを守るには、復元試験を済ませた暗号化済みのオフサイトバックアップを別途用意する。
 
 ## セキュリティ境界
 
-Tailscale を使ったアクセス制御と Jellyfin の読み取り専用メディア設定を組み合わせる。
+Tailscaleによるアクセス制御と、Jellyfinの読み取り専用メディア設定を組み合わせる。
 
-- `tailscale0` は NixOS の trusted interface である。そのためホスト側 firewall
-  だけで tailnet の利用者を細かく分離してはいない。SSH と Jellyfin を利用できる
-  人・タグは **Tailscale の ACL / grants で制限する**。
-- Jellyfin の Service は `ClusterIP`、Ingress は `tailscale` class である。LAN の
-  ポート `8096` や Tailscale Funnel を設定しない。
+`tailscale0`はNixOSのtrusted interfaceであるため、ホスト側firewallだけでtailnetの利用者を細かく分離してはいない。SSHとJellyfinを利用できる人・タグは**TailscaleのACL / grantsで制限する**。また、JellyfinのServiceは`ClusterIP`、Ingressは`tailscale` classとし、LANのポート`8096`やTailscale Funnelは設定しない。
 
 ## 0. 導入前の確認
 
-以下は **x86_64 NixOS 実機** 上で行う。macOS からのクロスビルドでは、Linux 用
-NixOS toplevel を正しく検証できない。
+以下の作業は**x86_64 NixOS実機**上で行う。macOSからのクロスビルドでは、Linux用NixOS toplevelを正しく検証できない。
 
 ```sh
 cd /path/to/dotfiles
@@ -68,24 +55,15 @@ git status --short
 kubectl kustomize kubernetes/clusters/home >/dev/null
 ```
 
-`findmnt` が二つのマウントを示さない場合はそこで停止する。k3s とファイルサーバーは
-ストレージのマウントを前提とする。ストレージ障害をアプリの設定変更で解決しない。
+`findmnt`が二つのマウントを示さない場合はそこで停止する。k3sとファイルサーバーはストレージのマウントを前提としており、ストレージ障害をアプリの設定変更で回避してはならない。
 
-次も確認する。
-
-- NixOS ホストが Tailscale へログイン済みである。
-- tailnet の MagicDNS を有効にし、SSH と Jellyfin の利用端末・ユーザーを ACL
-  で許可する計画がある。
-- `shares/media` はメディア専用である。
-- k3s は単一 server/worker である。二台構成の etcd HA には移行しない。HA が必要に
-  なった時点で、三台以上の server とストレージを設計し直す。
+あわせて次の4点も確認する。NixOSホストがTailscaleへログイン済みであること、tailnetのMagicDNSを有効にしてSSHとJellyfinの利用端末・ユーザーをACLで許可する計画があること、`shares/media`がメディア専用であること、そしてk3sは単一server/workerであり二台構成のetcd HAへは移行しないことである。HAが必要になった時点で、三台以上のserverとストレージを設計し直す。
 
 ## 1. NixOS と k3s の初回適用
 
 ### 1.1 ビルドしてから適用する
 
-`nixos-switch` はシステム状態を変更する。必ずビルド成功と差分を確認してから、
-このホストを変更してよいタイミングで実行する。
+`nixos-switch`はシステム状態を変更するため、必ずビルド成功と差分を確認してからホストを変更してよいタイミングで実行する。
 
 ```sh
 cd /path/to/dotfiles
@@ -103,14 +81,11 @@ findmnt /mnt/sda1 /mnt/sdb1
 sudo journalctl -u k3s -b --no-pager -n 100
 ```
 
-`k3s-storage-setup` が失敗している場合、Jellyfin の hostPath を手で作成して回避
-しない。マウント状態と unit の失敗理由を修正してから k3s を起動する。
+`k3s-storage-setup`が失敗している場合は、JellyfinのhostPathを手で作成して回避しない。マウント状態とunitの失敗理由を修正してからk3sを起動する。
 
 ### 1.2 ユーザー用 kubeconfig
 
-k3s の root 用 kubeconfig を NixOS 上の管理ユーザーだけが読むコピーへ作る。
-このコピーを Mac に転送しない。以下の `$USER` は **NixOS 上で SSH ログインして
-いる管理ユーザー** を指す。
+k3sのroot用kubeconfigから、NixOS上の管理ユーザーだけが読めるコピーを作る。このコピーはMacへ転送しない。以下の`$USER`は**NixOS上でSSHログインしている管理ユーザー**を指す。
 
 ```sh
 install -d -m 0700 "$HOME/.kube"
@@ -121,35 +96,26 @@ kubectl get nodes -o wide
 kubectl get storageclass
 ```
 
-`Ready` の node と local-path の StorageClass が確認できるまで Flux を bootstrap
-しない。`/etc/rancher/k3s/k3s.yaml` や `~/.kube/config` はクラスタ管理者認証情報を
-含むので、Git へ追加しない。
+`Ready`のnodeとlocal-pathのStorageClassが確認できるまでFluxをbootstrapしない。`/etc/rancher/k3s/k3s.yaml`や`~/.kube/config`はクラスタ管理者認証情報を含むため、Gitへ追加しない。
 
 ### 1.3 反映前後の GitOps ツリー確認
 
-Kubernetes YAML の静的な組立ては、クラスタへ変更を入れずに確認できる。
+Kubernetes YAMLの静的な組み立ては、クラスタへ変更を入れずに確認できる。
 
 ```sh
 kubectl kustomize kubernetes/clusters/home >/dev/null
 git diff --check
 ```
 
-これは Kustomize の参照を検査するだけで、Helm chart の取得、Tailscale 認証、Pod の
-起動を保証しない。
+この検証はKustomizeの参照を検査するだけであり、Helm chartの取得、Tailscale認証、Podの起動までは保証しない。
 
 ## 2. Flux bootstrap と秘密情報
 
 ### 2.1 現在のツリーで自動化されている範囲
 
-`kubernetes/clusters/home/flux-system/` は Flux bootstrap の標準配置である。
-bootstrap 前の `gotk-components.yaml` と `gotk-sync.yaml` は空の予約ファイルであり、
-bootstrap が controller/CRD と GitRepository/同期用 Kustomization の実マニフェストへ
-置換する。root の `clusters/home/kustomization.yaml` は `flux-system` を参照するため、
-生成後の `gotk-sync` が Flux 自身と二つの子 Kustomization をともに同期する。
+`kubernetes/clusters/home/flux-system/`はFlux bootstrapの標準配置である。bootstrap前の`gotk-components.yaml`と`gotk-sync.yaml`は空の予約ファイルで、bootstrapを実行するとcontroller/CRDとGitRepository/同期用Kustomizationの実マニフェストへ置き換わる。rootの`clusters/home/kustomization.yaml`は`flux-system`を参照するため、生成後の`gotk-sync`がFlux自身と二つの子Kustomizationをまとめて同期する。
 
-infrastructure Kustomization は `flux-system` namespace にあり、次の設定で同じ
-namespace の `sops-age` Secret を復号鍵として参照する。`secretRef` に namespace は
-指定できないため、Secret を `tailscale` namespace に作ることは誤りである。
+infrastructure Kustomizationは`flux-system` namespaceにあり、次の設定で同じnamespaceの`sops-age` Secretを復号鍵として参照する。`secretRef`にnamespaceは指定できないため、Secretを`tailscale` namespaceに作ると誤りになる。
 
 ```yaml
 spec:
@@ -159,28 +125,15 @@ spec:
       name: sops-age
 ```
 
-Git に置くのは `.sops.yaml` の age 公開鍵と、暗号化済みの
-`operator-oauth.sops.yaml` だけである。age 秘密鍵、`sops-age`、Tailscale OAuth client
-secret、GitHub token は Git に置かない。Secret を追加するまで
-`tailscale-operator/secrets/kustomization.yaml` は空である。さらに `sops-age` がない
-間は infrastructure Kustomization が失敗し、namespace、HelmRelease、Jellyfin を
-部分的に適用しない。この fail-closed 動作を平文 Secret の手動 apply で迂回しない。
+Gitに置くのは`.sops.yaml`のage公開鍵と、暗号化済みの`operator-oauth.sops.yaml`だけとする。age秘密鍵、`sops-age`、Tailscale OAuth client secret、GitHub tokenはGitに置かない。Secretを追加するまで`tailscale-operator/secrets/kustomization.yaml`は空のままであり、`sops-age`がない間はinfrastructure Kustomizationが失敗してnamespace、HelmRelease、Jellyfinを部分適用しない。このfail-closed動作を平文Secretの手動applyで迂回しない。
 
-Secret の実ファイルを作る手順と chart の契約は
-[`secret-contract.md`](../kubernetes/infrastructure/tailscale-operator/secret-contract.md)
-を正本とする。
+Secretの実ファイルを作る手順とchartの契約は[`secret-contract.md`](../kubernetes/infrastructure/tailscale-operator/secret-contract.md)を参照する。
 
 ### 2.2 GitHub を使う bootstrap
 
-bootstrap は GitHub token を利用し、GitHub リポジトリへ `flux-system` の生成物を
-commit する外部変更である。対象 owner、repository、branch、path を画面上で確認し、
-意図しないリポジトリでないことを確認してから実行する。
+bootstrapはGitHub tokenを利用し、GitHubリポジトリへ`flux-system`の生成物をcommitする外部変更である。対象owner、repository、branch、pathを画面上で確認し、意図しないリポジトリでないことを確かめてから実行する。
 
-先に [2.3](#23-sopsage-と-tailscale-oauth) の「暗号化 Secret を Git に追加する」までを
-完了し、その commit が対象 branch にあることを確認する。`sops-age` Secret の作成だけは
-`flux-system` namespace が必要なので、bootstrap 後に行う。この順序では、bootstrap の
-直後に infrastructure Kustomization が `sops-age` 不在で NotReady になるが、Secret を
-作成するまで何も部分適用しないため正常な fail-closed 状態である。
+先に[2.3](#23-sopsage-と-tailscale-oauth)の「暗号化SecretをGitに追加する」までを完了し、そのcommitが対象branchにあることを確認する。`sops-age` Secretの作成だけは`flux-system` namespaceが必要なためbootstrap後に行う。この順序ではbootstrap直後にinfrastructure Kustomizationが`sops-age`不在でNotReadyになるが、Secretを作成するまで何も部分適用しない正常なfail-closed状態である。
 
 ```sh
 flux check --pre
@@ -198,11 +151,9 @@ unset GITHUB_TOKEN
 test "$bootstrap_status" -eq 0
 ```
 
-個人アカウントのリポジトリで `flux bootstrap github --help` が要求する場合だけ
-`--personal` を追加する。組織リポジトリでは付けない。token は最小権限・短寿命を
-優先し、貼り付けた後は terminal の履歴にコマンド値が残っていないことを確認する。
+個人アカウントのリポジトリで`flux bootstrap github --help`が要求する場合だけ`--personal`を追加する。組織リポジトリでは付けない。tokenは最小権限・短寿命のものを選び、貼り付けた後はterminalの履歴に値が残っていないことを確認する。
 
-bootstrap の直後に確認する。
+bootstrapの直後に状態を確認する。
 
 ```sh
 flux check
@@ -210,21 +161,13 @@ flux get sources git -A
 flux get kustomizations -A
 ```
 
-この時点では infrastructure が `sops-age` 不在で NotReady でもよい。次節の
-cluster 内 Secret を作成後に Ready へ変わることを確認する。失敗時に
-`kubectl get secret -o yaml` や `kubectl describe secret` を実行して秘密を画面・ログに
-出さない。
+この時点ではinfrastructureが`sops-age`不在でNotReadyでも問題ない。次節のクラスタ内Secretを作成した後にReadyへ変わることを確認する。失敗時に`kubectl get secret -o yaml`や`kubectl describe secret`を実行して秘密を画面やログへ出さない。
 
 ### 2.3 SOPS/age と Tailscale OAuth
 
-age 秘密鍵は NixOS 上だけに作り、権限 `0600` の個人用パスワードマネージャーと
-オフライン媒体に復旧手順とともに保管する。age の公開鍵は Git に置いてよいが、
-秘密鍵、Tailscale OAuth client secret、GitHub token は置かない。
+age秘密鍵はNixOS上だけに作り、権限`0600`の個人用パスワードマネージャーとオフライン媒体に復旧手順とともに保管する。ageの公開鍵はGitに置いてよいが、秘密鍵、Tailscale OAuth client secret、GitHub tokenは置かない。
 
-SOPS の導入は二段階に分ける。まず実際の age 公開鍵と暗号化 OAuth Secret を Git に
-追加する。次に bootstrap 後の cluster へ、その秘密鍵だけを `sops-age` として登録する。
-`.sops.yaml` の `age1REPLACE_WITH_YOUR_AGE_PUBLIC_KEY` は安全な既定値ではなく、SOPS が
-暗号化を拒否する意図的な placeholder である。実鍵に置換しないまま適用しない。
+SOPSの導入は二段階に分ける。まず実際のage公開鍵と暗号化OAuth SecretをGitに追加し、次にbootstrap後のクラスタへその秘密鍵だけを`sops-age`として登録する。`.sops.yaml`の`age1REPLACE_WITH_YOUR_AGE_PUBLIC_KEY`は安全な既定値ではなく、SOPSが暗号化を拒否する意図的なplaceholderである。実鍵に置換しないまま適用しない。
 
 ```sh
 umask 077
@@ -233,15 +176,9 @@ age-keygen -o "$HOME/.config/sops/age/keys.txt"
 age-keygen -y "$HOME/.config/sops/age/keys.txt"
 ```
 
-`age-keygen -y` の出力は公開鍵なので `.sops.yaml` の `age` 値へ設定できる。`keys.txt`
-はこのリポジトリや dotfiles 管理下に置かない。OAuth client を Tailscale 管理画面で
-作成する際は、Operator/proxy 用タグを作成できる最小権限の Devices、Auth Keys、Services
-scope と tag ownership を設定する。使用する chart バージョンの
-[公式設定手順](https://tailscale.com/docs/kubernetes-operator) と照合する。
+`age-keygen -y`の出力は公開鍵なので`.sops.yaml`の`age`値へ設定できる。`keys.txt`はこのリポジトリやdotfiles管理下に置かない。OAuth clientをTailscale管理画面で作成する際は、Operator/proxy用タグを作成できる最小権限のDevices、Auth Keys、Services scopeとtag ownershipを設定する。使用するchartバージョンの[公式設定手順](https://tailscale.com/docs/kubernetes-operator)と照合しておく。
 
-公開鍵を設定した後、テンプレートをコピーして `sops` の編集画面で OAuth 値を置換して
-保存する。target file は editor を保存するまで平文なので、保存前に `git add` せず、
-画面共有・録画も止める。
+公開鍵を設定した後、テンプレートをコピーして`sops`の編集画面でOAuth値を置換して保存する。target fileはeditorを保存するまで平文の状態なので、保存前に`git add`せず、画面共有や録画も止めておく。
 
 ```sh
 cp kubernetes/infrastructure/tailscale-operator/secrets/operator-oauth.sops.yaml.example \
@@ -249,8 +186,7 @@ cp kubernetes/infrastructure/tailscale-operator/secrets/operator-oauth.sops.yaml
 sops kubernetes/infrastructure/tailscale-operator/secrets/operator-oauth.sops.yaml
 ```
 
-保存後、`kubernetes/infrastructure/tailscale-operator/secrets/kustomization.yaml` を次の
-内容に変更する。`.example` は resource に含めない。
+保存後、`kubernetes/infrastructure/tailscale-operator/secrets/kustomization.yaml`を次の内容に変更する。`.example`はresourceに含めない。
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -259,13 +195,9 @@ resources:
   - operator-oauth.sops.yaml
 ```
 
-暗号化済みファイル、`.sops.yaml`、Kustomization の変更を review して commit/push する。
-レビューでは `metadata.name`、`metadata.namespace`、`sops:` metadata と暗号文だけを
-確認し、`sops --decrypt`、`kubectl get secret -o yaml`、terminal への値の貼り付けで
-内容を表示しない。`make pre-commit-run` で gitleaks を通す。
+暗号化済みファイル、`.sops.yaml`、Kustomizationの変更をレビューしてcommit・pushする。レビューでは`metadata.name`、`metadata.namespace`、`sops:` metadataと暗号文だけを確認し、`sops --decrypt`、`kubectl get secret -o yaml`、terminalへの値の貼り付けで内容を表示しない。`make pre-commit-run`でgitleaksを通す。
 
-その commit を含んだ branch に対して [2.2](#22-github-を使う-bootstrap) の bootstrap を
-行った後、NixOS 上で一度だけ復号鍵を登録する。
+そのcommitを含んだbranchに対して[2.2](#22-github-を使う-bootstrap)のbootstrapを行った後、NixOS上で一度だけ復号鍵を登録する。
 
 ```sh
 kubectl -n flux-system create secret generic sops-age \
@@ -273,9 +205,7 @@ kubectl -n flux-system create secret generic sops-age \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-この Secret は infrastructure Kustomization と同じ `flux-system` namespace に存在する
-必要がある。`tailscale` namespace に作ると Flux が復号できない。`keys.txt` と上の
-cluster 内 Secret は秘密である。
+このSecretはinfrastructure Kustomizationと同じ`flux-system` namespaceに存在する必要がある。`tailscale` namespaceに作るとFluxが復号できない。`keys.txt`と上記のクラスタ内Secretはいずれも秘密情報である。
 
 登録後、同期を要求して結果だけを確認する。
 
@@ -285,13 +215,11 @@ flux get kustomizations -A
 flux get helmreleases -A
 ```
 
-Tailscale OAuth client の値を生成・表示する場面は、画面録画・共有・shell historyを
-停止してから行う。値を紛失すると Operator を再認証する必要があり、age 秘密鍵を
-紛失すると暗号化 Secret を復号できない。
+Tailscale OAuth clientの値を生成・表示する場面では、画面録画・共有・shell historyを停止してから操作する。値を紛失するとOperatorの再認証が必要になり、age秘密鍵を紛失すると暗号化Secretを復号できなくなる。
 
 ## 3. Jellyfin の初期利用
 
-Flux が同期した後の確認は次の順で行う。
+Fluxが同期した後は次の順で確認する。
 
 ```sh
 flux get helmreleases -A
@@ -301,41 +229,30 @@ kubectl get ingress jellyfin -n jellyfin \
   -o jsonpath='{.status.loadBalancer.ingress[0].hostname}{"\n"}'
 ```
 
-最後のコマンドが返す MagicDNS FQDN を、Tailscale に接続済みで ACL が許可する端末の
-ブラウザから `https://` で開く。`jellyfin` という短い名前や URL を憶測で固定せず、
-Ingress status を接続先の正本とする。HTTP の `:8096` を直接 LAN へ公開しない。
+最後のコマンドが返すMagicDNS FQDNをTailscaleに接続済みでACLが許可する端末のブラウザから`https://`で開く。`jellyfin`という短い名前やURLを憶測で固定せず、Ingress statusが示すホスト名を接続先とする。HTTPの`:8096`は直接LANへ公開しない。
 
-初回画面では管理者アカウントを作成し、ライブラリのメディアフォルダとして
-`/media` を選ぶ。Pod 内の `/media` は `readOnly: true` なので、Jellyfin から
-メディア原本を削除・名前変更できない。SMB/NFS でメディアを追加した後は Jellyfin
-のライブラリスキャンを実行する。
+初回画面では管理者アカウントを作成し、ライブラリのメディアフォルダとして`/media`を選ぶ。Pod内の`/media`は`readOnly: true`のため、Jellyfinからメディア原本を削除・名前変更できない。SMB/NFSでメディアを追加した後はJellyfinのライブラリスキャンを実行する。
 
-この初期構成は CPU で Direct Play を優先する。GPU トランスコード、DLNA、Funnel、
-複数 replica、HA は含まない。動画形式が再生端末に対応しない場合の変換性能を
-求める段階で、NixOS 側の NVIDIA runtime と Kubernetes device plugin を別変更として
-設計・検証する。
+この初期構成はCPUでのDirect Playを優先し、GPUトランスコード、DLNA、Funnel、複数replica、HAは含まない。動画形式が再生端末に対応しない場合の変換性能を求める段階になったら、NixOS側のNVIDIA runtimeとKubernetes device pluginを別変更として設計・検証する。
 
 ## 4. バックアップと復元試験
 
-バックアップが存在することと復元可能であることは別である。初回構築後、以後は
-少なくとも月一回、Jellyfin と k3s の復元手順を別の安全な検証先で確認する。
+バックアップが存在することと復元可能であることは別である。初回構築後、以後は少なくとも月一回、Jellyfinとk3sの復元手順を別の安全な検証先で確認する。
 
 ### 現在自動化されていないもの
 
 | 対象 | 現在の状態 | 確認方法 |
 |---|---|---|
-| Jellyfin `/config` | **未自動化** | 手動バックアップが必要 |
-| k3s embedded etcd | **未自動化** | snapshot と server token を別途保全する |
+| Jellyfin `/config` | 未自動化 | 手動バックアップが必要 |
+| k3s embedded etcd | 未自動化 | snapshotとserver tokenを別途保全する |
 
 ### 4.1 Jellyfin のバックアップと復元
 
-`/config` には SQLite DB を含むため、稼働中にファイルを単純コピーしない。現在は
-自動 backup unit がないため、Jellyfin の更新や設定変更の前に以下の保守手順を使う。
+`/config`にはSQLite DBを含むため、稼働中にファイルを単純コピーしない。現在は自動backup unitがないため、Jellyfinの更新や設定変更の前に以下の保守手順を使う。
 
-1. Jellyfin を停止して Pod が消えたことを確認する。
-2. `/mnt/sda1/k3s/jellyfin/config` だけを `/mnt/sdb1` の日時付きディレクトリへ
-   コピーする。`/cache` はコピーしない。
-3. コピー先を検証してから Deployment を元の replica 数へ戻す。
+1. Jellyfinを停止してPodが消えたことを確認する
+2. `/mnt/sda1/k3s/jellyfin/config`だけを`/mnt/sdb1`の日時付きディレクトリへコピーする（`/cache`はコピーしない）
+3. コピー先を検証してからDeploymentを元のreplica数へ戻す
 
 ```sh
 kubectl -n jellyfin scale deployment/jellyfin --replicas=0
@@ -351,32 +268,20 @@ kubectl -n jellyfin scale deployment/jellyfin --replicas=1
 kubectl -n jellyfin rollout status deployment/jellyfin --timeout=180s
 ```
 
-本番復元は停止中に行い、現在の `config` をすぐ戻せる別ディレクトリへ退避してから
-バックアップをコピーする。`config` の置換、Jellyfin の再起動、ログイン・ライブラリ・
-視聴履歴の確認を一組として実施する。Pod の削除だけで `/config` は消えないが、
-ホストディスクの障害では失われる。
+本番復元は停止中に行い、現在の`config`をすぐ戻せる別ディレクトリへ退避してからバックアップをコピーする。`config`の置換、Jellyfinの再起動、ログイン・ライブラリ・視聴履歴の確認を一組として実施する。Podの削除だけで`/config`は消えないが、ホストディスクの障害では失われる。
 
 ### 4.2 k3s etcd のバックアップと復元
 
-この NixOS 設定は `clusterInit = true` の embedded etcd を使い、Kubernetes Secret
-の at-rest encryption を有効にしている。etcd snapshot の定期取得と外部へのコピーは
-まだ自動化していない。k3s の snapshot と
-`/var/lib/rancher/k3s/server/token` を同じ世代として、アクセス制限された別ストレージ
-へ保管する。server token は Secret と同等に扱い、内容を表示・Git 化しない。
+このNixOS設定は`clusterInit = true`のembedded etcdを使い、Kubernetes Secretのat-rest encryptionを有効にしている。etcd snapshotの定期取得と外部へのコピーはまだ自動化していない。k3sのsnapshotと`/var/lib/rancher/k3s/server/token`を同じ世代として、アクセス制限された別ストレージへ保管する。server tokenはSecretと同等に扱い、内容を表示・Git化しない。
 
-snapshot 作成は NixOS ホスト上で次のように行う。
+snapshot作成はNixOSホスト上で次のように行う。
 
 ```sh
 sudo k3s etcd-snapshot save --name manual-<YYYYMMDD-HHMM>
 sudo k3s etcd-snapshot ls
 ```
 
-復元はクラスタの現在状態を snapshot 時点へ戻す破壊的操作である。Pod、PVC、Flux の
-同期状態を巻き戻し得るため、対象 snapshot、token の対応、Jellyfin backup、
-サービス停止時間を確認して本人が承認するまで実行しない。実施時は使用中 k3s
-バージョンの [K3s backup and restore](https://docs.k3s.io/datastore/backup-restore)
-に従い、通常は `k3s` 停止、`--cluster-reset --cluster-reset-restore-path` を使う
-復元、再起動、node/Flux の健全性確認という順で行う。
+復元はクラスタの現在状態をsnapshot時点へ戻す破壊的操作である。Pod、PVC、Fluxの同期状態を巻き戻し得るため、対象snapshot、tokenの対応、Jellyfin backup、サービス停止時間を確認して本人が承認するまで実行しない。実施時は使用中k3sバージョンの[K3s backup and restore](https://docs.k3s.io/datastore/backup-restore)に従い、通常は`k3s`停止、`--cluster-reset --cluster-reset-restore-path`を使う復元、再起動、node/Fluxの健全性確認の順で行う。
 
 ## 5. 日常の状態確認と障害時の切り分け
 
@@ -391,8 +296,7 @@ flux get helmreleases -A
 kubectl get ingress -n jellyfin
 ```
 
-Tailscale Operator が Ready でないときは、まず HelmRepository/HelmRelease の status と
-controller logs を確認する。OAuth secret の中身を出力するコマンドは使わない。
+Tailscale OperatorがReadyでないときは、まずHelmRepository/HelmReleaseのstatusとcontroller logsを確認する。OAuth secretの中身を出力するコマンドは使わない。
 
 ```sh
 kubectl -n tailscale get helmrepository,helmrelease
@@ -400,8 +304,7 @@ kubectl -n tailscale get pods
 kubectl -n tailscale logs deploy/tailscale-operator --tail=100
 ```
 
-Jellyfin が起動しないときは、media mount、config/cache の hostPath、Pod の events を
-確認する。`/media` を read-write に変更して回避しない。
+Jellyfinが起動しないときは、media mount、config/cacheのhostPath、Podのeventsを確認する。`/media`をread-writeに変更して回避しない。
 
 ```sh
 kubectl -n jellyfin get pods
@@ -412,20 +315,15 @@ findmnt /mnt/sda1
 
 ### 5.2 変更の基本順序
 
-1. NixOS の変更は `make nixos-build` で評価する。
-2. Kubernetes manifest は `kubectl kustomize kubernetes/clusters/home` で組み立てる。
-3. 秘密を含まない変更だけを Git へ commit する。SOPS 暗号化済み Secret は差分の
-   暗号化状態と namespace/name だけをレビューする。
-4. `make nixos-switch` や Flux bootstrap のような状態変更は、対象とロールバックを
-   確認してから実行する。
-5. 反映後は k3s、Flux、Tailscale Operator、Jellyfin の順で Ready を確認する。
+1. NixOSの変更は`make nixos-build`で評価する
+2. Kubernetesマニフェストは`kubectl kustomize kubernetes/clusters/home`で組み立てる
+3. 秘密を含まない変更だけをGitへcommitする。SOPS暗号化済みSecretは差分の暗号化状態とnamespace/nameだけをレビューする
+4. `make nixos-switch`やFlux bootstrapのような状態変更は、対象とロールバック手順を確認してから実行する
+5. 反映後はk3s、Flux、Tailscale Operator、Jellyfinの順でReadyを確認する
 
 ## 6. CI とローカル検証の範囲
 
-現行の GitHub Actions では `nixos/**` の変更は NixOS toplevel build を検証するが、
-`kubernetes/**` 単独の変更で Kustomize 検証を行う workflow はない。したがって
-Kubernetes manifest を変更した PR では、少なくともローカルまたは NixOS ホストで
-次を実行する。
+現行のGitHub Actionsでは`nixos/**`の変更でNixOS toplevel buildを検証するが、`kubernetes/**`単独の変更でKustomize検証を行うworkflowはない。したがってKubernetesマニフェストを変更したPRでは、少なくともローカルまたはNixOSホストで次を実行する。
 
 ```sh
 kubectl kustomize kubernetes/clusters/home >/dev/null
@@ -433,14 +331,11 @@ make pre-commit-run
 git diff --check
 ```
 
-これらは静的検証であり、Flux bootstrap の外部 Git 変更、SOPS 復号、Tailscale OAuth、
-Helm chart の実インストール、Jellyfin の実再生を代替しない。CI を追加する場合は、
-秘密を使わず `kubectl kustomize` だけを実行する専用 job と `kubernetes/**` の path
-trigger を追加する。
+これらは静的検証であり、Flux bootstrapの外部Git変更、SOPS復号、Tailscale OAuth、Helm chartの実インストール、Jellyfinの実再生は代替しない。CIを追加する場合は、秘密を使わず`kubectl kustomize`だけを実行する専用jobと`kubernetes/**`のpath triggerを設ける。
 
 ## 参照
 
-- [kubernetes/README.md](../kubernetes/README.md): GitOps ツリーと Operator の Secret 契約
+- [kubernetes/README.md](../kubernetes/README.md)（GitOpsツリーとOperatorのSecret契約）
 - [K3s backup and restore](https://docs.k3s.io/datastore/backup-restore)
 - [Flux SOPS guide](https://fluxcd.io/flux/guides/mozilla-sops/)
 - [Tailscale Kubernetes Operator](https://tailscale.com/docs/kubernetes-operator)

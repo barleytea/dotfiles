@@ -1,43 +1,38 @@
 # Architecture
 
-このリポジトリは 4 つの独立スコープから成る。
+このリポジトリは独立したOS・用途別スコープ（Darwin、NixOS、Nixvim、Windows CTF）と、共通モジュール・補助スクリプトで構成する。
 
 ## 1. スコープ全体図
 
 | スコープ | パス | 説明 | ビルド単位 |
 |---------|------|------|-----------|
-| Darwin（macOS） | `darwin/` | nix-darwin システム + OS 固有 HM モジュール | 独立 flake |
-| NixOS | `nixos/` | NixOS システム + OS 固有 HM モジュール（NixOS module 統合型） | 独立 flake |
-| Shared HM modules | `modules/home/` | OS 横断の Home Manager モジュール（両 flake から `inputs.dotfiles-shared` で参照） | flake 入力 |
-| Nixvim | `nixvim/` | スタンドアロン Neovim 設定。`nix run` 単体可、HM モジュールとしても再利用 | 独立 flake |
-| Windows CTF | `windows-ctf/` | WSL2 Kali / VMware Kali / Windows ホストUX | Nix 非依存（apt + bash） |
-| VSCode | `vscode/` | 設定・拡張機能の sync 用シェルスクリプト | スクリプト |
+| Darwin（macOS） | `darwin/` | nix-darwinシステムとOS固有HMモジュール | 独立flake |
+| NixOS | `nixos/` | NixOSシステムとOS固有HMモジュール（NixOS module統合型） | 独立flake |
+| Shared HM modules | `modules/home/` | OS横断のHome Managerモジュール（両flakeから`inputs.dotfiles-shared`で参照） | flake入力 |
+| Nixvim | `nixvim/` | スタンドアロンNeovim設定。`nix run`単体実行に加えHMモジュールとしても再利用 | 独立flake |
+| Windows CTF | `windows-ctf/` | WSL2 Kali / VMware Kali / WindowsホストUX | Nix非依存（apt + bash） |
+| VSCode | `vscode/` | 設定・拡張機能の同期用シェルスクリプト | スクリプト |
 
-`darwin/home-manager/` と `nixos/home-manager/` は OS 固有 / OS 差分が大きいモジュールのみを残し、共通モジュールは `modules/home/` に集約済み（両 flake が `dotfiles-shared` input 経由で同じソースを取り込む）。
+`darwin/home-manager/`と`nixos/home-manager/`にはOS固有またはOS差分が大きいモジュールのみを残し、共通モジュールは`modules/home/`へ集約している。両flakeは`dotfiles-shared` input経由で同じソースを取り込む。
 
-### `modules/home/` に集約済みの共通モジュール
-- `alacritty/`, `atuin/`, `cz-git/`, `editorconfig/`, `helix/`, `lazygit/`, `sheldon/`, `starship/`, `tmux/`, `yazi/`, `zed/`
-- `claude/`, `codex/`, `copilot/`, `gemini/`, `git/`, `mise/`, `zellij/`
-  - `codex/` は既存の `~/.codex/config.toml` を保持しつつ、`approval_policy`/`sandbox_mode`/`sandbox_workspace_write` を上書き適用し、`~/.codex/AGENTS.md` を配備する。`install-plugins.sh` は `michael-denyer/pstack-claude` marketplace と Codex 用 pstack plugin を冪等に導入する
-  - `copilot/` は `~/.copilot/instructions/dotfiles-agents.instructions.md` に frontmatter 付きで AGENTS.md を配備
-  - `claude/`, `codex/`, `gemini/`, `copilot/` は `render-agents.nix`（`claude/config/`）で AGENTS.md を共通レンダリングして配布する
-  - うち `mise/config.toml` と `zellij/config.kdl` は `pkgs.stdenv.isDarwin` で差分を Nix 側から差し替え
+### Home Managerモジュールの配置
 
-### Darwin 専用 HM モジュール（`darwin/home-manager/`）
-- `aerospace/` … タイル型ウィンドウマネージャ（macOS）
-- `borders/` … JankyBorders 連携
-- `cmux/` … cmux 連携 + difit-cmux スクリプト
+共通モジュールとして`modules/home/`に`alacritty/`、`atuin/`、`cz-git/`、`editorconfig/`、`helix/`、`lazygit/`、`sheldon/`、`starship/`、`tmux/`、`yazi/`、`zed/`、`claude/`、`codex/`、`copilot/`、`gemini/`、`git/`、`mise/`、`zellij/`を集約している。このうち`mise/config.toml`と`zellij/config.kdl`は`pkgs.stdenv.isDarwin`でOS差分をNix側から差し替える。
 
-### NixOS 専用 HM モジュール（`nixos/home-manager/`）
-- `dashboard/` … eww 背景ダッシュボード（天気・時刻・システム状態・生活情報）と定期フェッチの user unit
-- `fcitx5/` … 日本語入力
-- `hyprland/` … Wayland WM
+AIエージェント関連のモジュールでは、`claude/`、`codex/`、`gemini/`、`copilot/`が`claude/config/render-agents.nix`を使ってAGENTS.mdを共通レンダリングして配布する。`codex/`は既存の`~/.codex/config.toml`を保持しつつ`approval_policy`・`sandbox_mode`・`sandbox_workspace_write`を上書き適用し、`~/.codex/AGENTS.md`を配備する。同モジュールの`install-plugins.sh`は`michael-denyer/pstack-claude` marketplaceとCodex用pstack pluginを冪等に導入する。`copilot/`は`~/.copilot/instructions/dotfiles-agents.instructions.md`にfrontmatter付きでAGENTS.mdを配備する。
 
-### OS 差分が大きく OS 固有のまま残しているモジュール
-- `ghostty/` … `config/config` は darwin/nixos で byte-identical。`pwd.nix` を経由する `mkOutOfStoreSymlink` のパスのみ OS 差分
-- `packages/packages.nix` … OS 専用パッケージ（bubblewrap / lmstudio / git-credential-manager 等）
-- `shell/zsh/config/*` … macOS 専用ウィジェット、Linux 専用 asdf 設定、Zellij 起動条件
-- `pwd.nix` … home 配下のパスのみ違う（ghostty が消費）
+| 区分 | モジュール | 役割・OS固有の理由 |
+|------|------------|-------------------|
+| Darwin専用（`darwin/home-manager/`） | `aerospace/` | macOS向けタイル型ウィンドウマネージャ |
+| Darwin専用（`darwin/home-manager/`） | `borders/` | JankyBorders連携 |
+| Darwin専用（`darwin/home-manager/`） | `cmux/` | cmux連携とdifit-cmuxスクリプト |
+| NixOS専用（`nixos/home-manager/`） | `dashboard/` | eww背景ダッシュボード（天気・時刻・システム状態・生活情報）と定期フェッチのuser unit |
+| NixOS専用（`nixos/home-manager/`） | `fcitx5/` | 日本語入力 |
+| NixOS専用（`nixos/home-manager/`） | `hyprland/` | Waylandウィンドウマネージャ |
+| OS差分大（両OS配下に配置） | `ghostty/` | `config/config`はdarwin/nixosでbyte-identicalだが、`pwd.nix`経由の`mkOutOfStoreSymlink`のパスが異なる |
+| OS差分大（両OS配下に配置） | `packages/packages.nix` | bubblewrap、lmstudio、git-credential-managerなどOS専用パッケージ |
+| OS差分大（両OS配下に配置） | `shell/zsh/config/*` | macOS専用ウィジェット、Linux専用asdf設定、Zellij起動条件 |
+| OS差分大（両OS配下に配置） | `pwd.nix` | home配下のパスのみ異なり、ghosttyが参照する |
 
 ## 2. Darwin の構成
 
@@ -55,12 +50,9 @@ darwin/
     └── <tool>/            tool 別モジュール（alacritty/atuin/mise/zellij/…）
 ```
 
-flake outputs:
-- `homeConfigurations.home` … `make home-manager-apply` で適用
-- `darwinConfigurations.all` … `make nix-darwin-apply` で適用（system + homebrew 一括）
-- `darwinConfigurations.homebrew` / `darwinConfigurations.system` … 部分適用用
+flake outputsは3種類ある。`homeConfigurations.home`は`make home-manager-apply`で適用し、`darwinConfigurations.all`は`make nix-darwin-apply`でsystemとhomebrewを一括適用する。部分適用には`darwinConfigurations.homebrew`と`darwinConfigurations.system`を使う。
 
-`nixvim-config` は input として `git+file:..?dir=nixvim` から取り込む（CI では `--override-input` でローカルパスに差し替え）。同様に `ai-guardrails` を `github:barleytea/ai-guardrails` として input に持ち、`programs.ai-guardrails.enable = true` で review-* / external-* スキルを供給する（`darwin/flake.nix` と `nixos/flake.nix` の両方）。
+`nixvim-config`はinputとして`git+file:..?dir=nixvim`から取り込み、CIでは`--override-input`でローカルパスに差し替える。同様に`ai-guardrails`を`github:barleytea/ai-guardrails`として`darwin/flake.nix`と`nixos/flake.nix`の両方に持ち、`programs.ai-guardrails.enable = true`で`review-*`および`external-*`スキルを供給する。
 
 ## 3. NixOS の構成
 
@@ -77,14 +69,11 @@ nixos/
 └── home-manager/          ユーザ環境（NixOS module 経由で統合）
 ```
 
-flake outputs:
-- `nixosConfigurations.desktop` … `make nixos-switch` で適用（HM 自動統合）
-
-Home Manager は NixOS の `users.miyoshi_s` に `useGlobalPkgs = true` で統合される。`make home-manager-apply` のような独立適用は darwin 側のみの体系。
+flake outputsは`nixosConfigurations.desktop`のみで、`make nixos-switch`を実行するとHome Managerを含めて一括適用される。Home ManagerはNixOSの`users.miyoshi_s`へ`useGlobalPkgs = true`で統合しているため、`make home-manager-apply`のような独立適用はdarwin側のみの体系となる。
 
 ## 4. Home Kubernetes
 
-NixOS ホストが単一ノードの k3s server/worker を実行する。NixOS は k3s 本体、ホスト側の永続ディレクトリ、ファイアウォールを管理し、Kubernetes リソースは [`kubernetes/`](../kubernetes/) 以下を Flux で同期する。
+NixOSホストが単一ノードのk3s server/workerを実行する。NixOSはk3s本体、ホスト側の永続ディレクトリ、ファイアウォールを管理し、Kubernetesリソースは[`kubernetes/`](../kubernetes/)以下をFluxで同期する。
 
 ```text
 nixos/services/k3s/       k3s、local-path の保存先、Jellyfin hostPath の準備
@@ -94,11 +83,9 @@ kubernetes/
 └── apps/jellyfin/         Jellyfin Deployment、Service、private Ingress
 ```
 
-Jellyfin は `/mnt/sda1/shares/media` を読み取り専用で参照する。設定とキャッシュは `/mnt/sda1/k3s/jellyfin/` に置く。Tailscale Operator が `ingressClassName: tailscale` の Ingress を処理するため、Service は `ClusterIP` のまま外部公開しない。OAuth Secret は chart の既定名 `operator-oauth` と `client_id` / `client_secret` キーを使い、SOPS で暗号化して同じ namespace に投入する。詳細は [`kubernetes/README.md`](../kubernetes/README.md) を参照。
+Jellyfinは`/mnt/sda1/shares/media`を読み取り専用で参照し、設定とキャッシュを`/mnt/sda1/k3s/jellyfin/`に保存する。Tailscale Operatorが`ingressClassName: tailscale`のIngressを処理するため、Serviceは`ClusterIP`のまま外部公開しない。OAuth Secretはchartの既定名`operator-oauth`と`client_id` / `client_secret`キーを使い、SOPSで暗号化して同じnamespaceに投入する。詳細は[`kubernetes/README.md`](../kubernetes/README.md)を参照する。
 
-`tailscale0` は trusted interface であるため、tailnet 内の利用者・端末を分離する正本は
-Tailscale ACL / grants である。運用上の境界、初回適用、Secrets、復旧試験は
-[Home Kubernetes の運用](home-kubernetes.md) を参照する。
+`tailscale0`はtrusted interfaceであるため、tailnet内の利用者・端末を分離する制御はTailscale ACL / grantsで行う。運用上の境界、初回適用、Secrets、復旧試験は[Home Kubernetesの運用](home-kubernetes.md)を参照する。
 
 ## 5. Nixvim
 
@@ -111,15 +98,11 @@ nixvim/
     └── plugins/           ui / editor / lsp / completion / git / markdown
 ```
 
-outputs:
-- `packages.<system>.default` … `nix run ./nixvim` で起動できる Neovim パッケージ
-- `homeManagerModules.default` … darwin/nixos の HM から `imports` で取り込み
-
-`darwin/flake.nix` と `nixos/flake.nix` の `nixvim-config` input が指す先がこれ。
+outputsとして、`nix run ./nixvim`で起動できるNeovimパッケージ`packages.<system>.default`と、darwin/nixosのHome Managerから`imports`で取り込む`homeManagerModules.default`を提供する。`darwin/flake.nix`と`nixos/flake.nix`の`nixvim-config` inputはこのflakeを指している。
 
 ## 6. Windows CTF
 
-完全独立スコープ。Nix を使わず apt + bash + manifest 駆動。
+Nixを使わず、apt・bash・manifest駆動で完結する独立スコープである。
 
 ```
 windows-ctf/
@@ -130,75 +113,77 @@ windows-ctf/
 └── host-windows/          komorebi + AutoHotkey + Ghostty + Flow Launcher
 ```
 
-CI は `windows-host.yml` が `bash -n` で構文チェック + ダミー bootstrap を実行する。
+CIでは`windows-host.yml`が`bash -n`による構文チェックとダミーbootstrapを実行する。
 
 ## 7. AI スキル / エージェント設定
 
-`.claude/skills/<skill-name>/SKILL.md` 形式。Claude Code から `/skill-name` で呼び出せるし、人間が直接 markdown として読める。
+リポジトリ固有のスキルは`.claude/skills/<skill-name>/SKILL.md`形式で配置している。Claude Codeから`/skill-name`で呼び出せるほか、人間がMarkdownとしてそのまま読める。
 
-スキル一覧:
-- セットアップ系: `installation`, `nix-operations`, `mise-guide`, `languages-setup`, `npm-tools`, `pre-commit-guide`
-- エディタ系: `vscode-setup`, `cursor-setup`, `nixvim-cheatsheet`
-- ターミナル/シェル系: `atuin-guide`, `zoxide-guide`, `zellij-worktree`
-- WM 系: `services-guide`, `hyprland-cheatsheet`, `nixos-keybindings`, `dashboard-guide`
-- サーバ系: `fileserver-guide`, `gitserver-guide`, `tailscale-acl`
-- メタ: `sync-docs`
+| カテゴリ | スキル |
+|----------|--------|
+| セットアップ系 | `installation`, `nix-operations`, `mise-guide`, `languages-setup`, `npm-tools`, `pre-commit-guide` |
+| エディタ系 | `vscode-setup`, `cursor-setup`, `nixvim-cheatsheet` |
+| ターミナル/シェル系 | `atuin-guide`, `zoxide-guide`, `zellij-worktree` |
+| WM系 | `services-guide`, `hyprland-cheatsheet`, `nixos-keybindings`, `dashboard-guide` |
+| サーバー系 | `fileserver-guide`, `gitserver-guide`, `tailscale-acl` |
+| メタ | `sync-docs` |
 
 ### Claude Code モジュール（`modules/home/claude/`）
 
-Claude Code の設定は OS 横断で `modules/home/claude/config/` を正典として管理する。
+Claude Codeの設定はOS横断で`modules/home/claude/config/`にて一元管理する。
 
-- `config/settings.json` … 全マシン共通のベース設定（既定モデルは `haiku`）
-- `config/overlays/windows-ctf.json` … windows-ctf 専用の上書き差分（Orca hooks 等）
-- `config/merge-settings.sh` … ベース + overlay をディープマージして `~/.claude/settings.json` を生成するスクリプト
-- `config/install-plugins.sh` … `typesafe-ai/skills` と `nanaism/yomiyasu` の marketplace、各 Claude Code プラグインを冪等に導入するスクリプト
-- `config/install-agent-skills.sh` … Agent Skill レジストリに従い、`~/.agents/skills/` へ導入して Claude / Codex旧形式 / Cursor の各ユーザースコープにもリンクするスクリプト
-- `config/agents/explore.md` … 組み込み Explore エージェントを `model: haiku` に固定
-- `config/AGENTS.md`, `config/hooks/`, `config/skills/`, `config/commands/`, `config/statusline.sh` … それぞれシンボリックリンクとして配布
+| パス | 役割 |
+|------|------|
+| `config/settings.json` | 全マシン共通のベース設定（既定モデルは`haiku`） |
+| `config/overlays/windows-ctf.json` | windows-ctf専用の上書き差分（Orca hooksなど） |
+| `config/merge-settings.sh` | ベースとoverlayをディープマージし`~/.claude/settings.json`を生成 |
+| `config/install-plugins.sh` | `typesafe-ai/skills`と`nanaism/yomiyasu`のmarketplaceおよび各Claude Codeプラグインを冪等に導入 |
+| `config/install-agent-skills.sh` | Agent Skillレジストリに従い`~/.agents/skills/`へ導入し、Claude / Codex旧形式 / Cursorの各ユーザースコープへリンク |
+| `config/agents/explore.md` | 組み込みExploreエージェントを`model: haiku`に固定 |
+| `config/AGENTS.md`, `config/hooks/`, `config/skills/`, `config/commands/`, `config/statusline.sh` | シンボリックリンクとして配布 |
 
-`~/.claude/settings.json` は Nix 環境では `modules/home/claude/default.nix` の activation が `merge-settings.sh settings.json` を実行して生成し、WSL（windows-ctf）では `windows-ctf/scripts/setup-claude.sh` がベース + `overlays/windows-ctf.json` をマージして生成する。いずれも実ファイルでありシンボリックリンクではない。
+`~/.claude/settings.json`はシンボリックリンクではなく実ファイルとして生成する。Nix環境では`modules/home/claude/default.nix`のactivationが`merge-settings.sh settings.json`を実行し、WSL（windows-ctf）では`windows-ctf/scripts/setup-claude.sh`がベースと`overlays/windows-ctf.json`をマージする。
 
-Nix の activation と `windows-ctf/scripts/setup-claude.sh` は `install-plugins.sh` と `install-agent-skills.sh` を実行する。Nix の activation は非対話シェルでも Claude・GitHub CLI・git（marketplace の clone 用）を検出できるよう PATH を補完する。外部 marketplace / Agent Skill のネットワーク導入に失敗した場合は警告を出して Home Manager の activation を継続する。GitHub由来Agent Skillは共通の `~/.agents/skills/` に配備し、Claude、Codex旧形式、Cursorからも使えるよう個別リンクを置く。Codex、Gemini CLI、GitHub Copilotは `~/.agents/skills/` を読む。dotfiles内の `nihongo` は `config/skills/nihongo/` を正本とし、ClaudeにはHome Managerが直接リンクする。第三者 marketplace や Agent Skill はユーザー権限で実行されるため、導入元を確認したうえで使用する。
+Nixのactivationと`windows-ctf/scripts/setup-claude.sh`はいずれも`install-plugins.sh`と`install-agent-skills.sh`を実行する。Nixのactivationは非対話シェルでもClaude・GitHub CLI・git（marketplaceのclone用）を検出できるようPATHを補完し、外部marketplaceやAgent Skillのネットワーク導入に失敗した場合は警告を出してHome Managerのactivationを継続する。第三者marketplaceやAgent Skillはユーザー権限で実行されるため、導入元を確認したうえで使用する。
 
-第三者 Agent Skill の `imozuru`（芋づる式の調べもの）は `modules/home/imozuru/` が `fetchFromGitHub` で commit を固定し、セキュリティレビューで見つけた穴を塞ぐ `hardening.patch` を当ててから配る。ビルド時に上流のテストとパッチで足したテストを実行する。配備先は `~/.agents/skills`（Codex / Gemini CLI / GitHub Copilot）、`~/.claude/skills`、`~/.codex/skills`（Codex 旧互換）、`~/.cursor/skills`。上流を更新するときは `rev` と `hash` を上げ、差分をレビューしてからパッチを作り直す。`.patch` は空のコンテキスト行に末尾空白を含むため、pre-commit の `trailing-whitespace` から除外している。
+GitHub由来のAgent Skillは共通の`~/.agents/skills/`に配備し、Claude・Codex旧形式・Cursorからも使えるよう個別リンクを置く。Codex・Gemini CLI・GitHub Copilotは`~/.agents/skills/`を直接参照する。dotfiles内の`nihongo`は`config/skills/nihongo/`で管理し、ClaudeにはHome Managerが直接リンクする。
 
-`review-*` / `external-*`（`natural-japanese` 等）スキルは手動配置ではなく flake input `ai-guardrails`（`programs.ai-guardrails.enable = true`）が `~/.claude/skills/` に自動インストールする。`review-*` は共通モジュールが Agent Skills 必須メタデータを補完して `~/.agents/skills/` と Codex 旧互換の `~/.codex/skills/` にも公開するため、Codex と Gemini のスキル一覧にも表示される。Codex はスキル一覧をセッション開始時に読み込むため、Home Manager 適用後は既存の Codex セッションを終了して再起動する。
+第三者Agent Skillの`imozuru`（芋づる式の調べもの）は、`modules/home/imozuru/`が`fetchFromGitHub`でcommitを固定し、セキュリティレビューで見つけた穴を塞ぐ`hardening.patch`を当ててから配布する。ビルド時には上流のテストとパッチで追加したテストを実行する。配備先は`~/.agents/skills`（Codex / Gemini CLI / GitHub Copilot）、`~/.claude/skills`、`~/.codex/skills`（Codex旧互換）、`~/.cursor/skills`である。上流を更新するときは`rev`と`hash`を上げ、差分をレビューしてからパッチを作り直す。`.patch`は空のコンテキスト行に末尾空白を含むため、pre-commitの`trailing-whitespace`から除外している。
 
-`.mise/tasks/agent-skills` は `modules/home/agent-skills/registry.json` を読み、外部スキルを空の staging directory に `gh skill install` し、dotfiles内のスキルはローカルコピーする。導入が成功してから `~/.agents/skills/` を更新し、Claude / Codex旧形式 / Cursor の個別リンクも整える。`--only <skill-name>` を指定すると単一 skill を更新し、他の管理対象を維持する。`--ensure` はローカルスキルと正本の差分、各リンクの状態も確認する。Nix が同じ場所へ配る `review-*` と `imozuru` の symlink には触れない。前回同期した skill 名は `XDG_STATE_HOME` 配下の manifest で管理し、宣言を外した skill も全件同期時に片付ける。Nix / Windows CTF の自動セットアップは同じタスクを `--ensure` で呼び、必要な skill がすでにあればネットワーク更新を行わない。通常の更新はリポジトリルートから `mise run agent-skills` を実行する。`gh` 自体は Nix または Windows CTF の apt が管理する。
+`review-*`および`external-*`（`natural-japanese`など）スキルは手動配置せず、flake inputの`ai-guardrails`（`programs.ai-guardrails.enable = true`）が`~/.claude/skills/`へ自動インストールする。`review-*`は共通モジュールがAgent Skills必須メタデータを補完して`~/.agents/skills/`とCodex旧互換の`~/.codex/skills/`にも公開するため、CodexとGeminiのスキル一覧にも表示される。Codexはスキル一覧をセッション開始時に読み込むため、Home Manager適用後は既存のCodexセッションを終了して再起動する。
 
-Codex 向け pstack は Cursor 公式版ではなく、Cursor 版のワークフローを Codex 向けに移植した外部 plugin を使う。`install-plugins.sh` で marketplace source の commit を固定し、sparse checkout で `.agents/plugins/` と `plugins/pstack/` のみ取得する。導入後のモデル設定は Codex 内で `$setup-pstack` を実行して `~/.codex/pstack-models.md` に保存する。SessionStart hook は Codex の `/hooks` で内容を確認して trust するまで実行されない。
+`.mise/tasks/agent-skills`は`modules/home/agent-skills/registry.json`を読み、外部スキルを空のstaging directoryへ`gh skill install`し、dotfiles内のスキルはローカルコピーする。導入が成功してから`~/.agents/skills/`を更新し、Claude・Codex旧形式・Cursorの個別リンクも整える。`--only <skill-name>`を指定すると単一スキルのみを更新して他の管理対象を維持する。`--ensure`はローカルスキルと定義元の差分や各リンクの状態も確認する。Nixが同じ場所へ配る`review-*`と`imozuru`のsymlinkには触れない。前回同期したスキル名は`XDG_STATE_HOME`配下のmanifestで管理し、宣言を外したスキルも全件同期時に片付ける。NixおよびWindows CTFの自動セットアップは同じタスクを`--ensure`で呼び出すため、必要なスキルがすでにあればネットワーク更新を行わない。通常の更新はリポジトリルートから`mise run agent-skills`を実行する。`gh`自体はNixまたはWindows CTFのaptが管理する。
+
+Codex向けpstackはCursor公式版ではなく、Cursor版のワークフローをCodex向けに移植した外部pluginを使う。`install-plugins.sh`でmarketplace sourceのcommitを固定し、sparse checkoutで`.agents/plugins/`と`plugins/pstack/`のみを取得する。導入後のモデル設定はCodex内で`$setup-pstack`を実行して`~/.codex/pstack-models.md`に保存する。SessionStart hookはCodexの`/hooks`で内容を確認してtrustするまで実行されない。
 
 ### 他エージェントへの人格共有（Codex / Gemini / Copilot / Cursor）
 
-`config/AGENTS.md` は Claude Code 専用ではなく、`config/render-agents.nix`（gh 認証手順を OS 別にレンダリングする共有関数）経由で以下のツールにも配布される。
+`config/AGENTS.md`はClaude Code専用ではなく、gh認証手順をOS別にレンダリングする共有関数`config/render-agents.nix`経由で次のツールにも配布する。
 
 | ツール | モジュール | 配備先 |
 |--------|-----------|--------|
 | Gemini CLI | `modules/home/gemini/` | `~/.gemini/GEMINI.md` |
-| Codex CLI | `modules/home/codex/` | `~/.codex/AGENTS.md`（`config.toml` の `approval_policy`/`sandbox_mode`/`sandbox_workspace_write` も同モジュールが管理） |
-| GitHub Copilot（VS Code） | `modules/home/copilot/` | `~/.copilot/instructions/dotfiles-agents.instructions.md`（frontmatter 付き実ファイル） |
-| Cursor | 対象外 | ホームディレクトリ直下にグローバル指示ファイルの仕組みが存在しないため自動配備不可。`/cursor-setup` スキル参照 |
+| Codex CLI | `modules/home/codex/` | `~/.codex/AGENTS.md`（`config.toml`の`approval_policy`/`sandbox_mode`/`sandbox_workspace_write`も同モジュールが管理） |
+| GitHub Copilot（VS Code） | `modules/home/copilot/` | `~/.copilot/instructions/dotfiles-agents.instructions.md`（frontmatter付き実ファイル） |
+| Cursor | 対象外 | ホームディレクトリ直下にグローバル指示ファイルの仕組みが存在しないため自動配備不可。`/cursor-setup`スキル参照 |
 
-`modules/home/codex/default.nix` の `config.toml` マージは TOML の仕様（`[section]` 以降の key はそのセクションに属する）を踏まえ、root レベルのキーと table を分離して「base scalars → 既存ファイルの root 残り → base tables → 既存ファイルの table 残り」の順で結合する。
+`modules/home/codex/default.nix`の`config.toml`マージはTOMLの仕様（`[section]`以降のkeyはそのセクションに属する）を踏まえ、rootレベルのキーとtableを分離して「base scalars → 既存ファイルのroot残り → base tables → 既存ファイルのtable残り」の順で結合する。
 
 ## 8. CI ワークフロー
 
 | ワークフロー | トリガ | 内容 |
 |-------------|--------|------|
 | `.github/workflows/darwin.yml` | `darwin/`, `nixvim/`, `Makefile`, `vscode/`, `scripts/` | HM CI activation package build, nix-darwin build, nixvim build |
-| `.github/workflows/nixos.yml` | `nixos/`, `nixvim/` | NixOS toplevel build, nixvim build（GC 挟む） |
-| `.github/workflows/windows-host.yml` | `windows-ctf/` | bash 構文チェック + setup スクリプトのドライラン |
+| `.github/workflows/nixos.yml` | `nixos/`, `nixvim/` | NixOS toplevel build, nixvim build（GC挟む） |
+| `.github/workflows/windows-host.yml` | `windows-ctf/` | bash構文チェックとsetupスクリプトのドライラン |
 
-Renovate と Dependabot がそれぞれ動いて mise / GitHub Actions を更新する。
-
-`kubernetes/**` 単独の変更を検証する workflow はまだない。manifest の変更では
-`kubectl kustomize kubernetes/clusters/home` と pre-commit をローカルで実行する。
+RenovateとDependabotがそれぞれ動作し、miseおよびGitHub Actionsを更新する。`kubernetes/**`単独の変更を検証するworkflowはまだないため、マニフェストの変更では`kubectl kustomize kubernetes/clusters/home`とpre-commitをローカルで実行する。
 
 ## 9. データの流れ（macOS の例）
 
-1. ユーザが `make home-manager-apply` を実行
-2. Make が `flake-update-darwin` で `darwin/flake.lock` を更新
-3. `cd darwin && nix build path:.#homeConfigurations.home.activationPackage --override-input nixvim-config ../nixvim`
-4. `./result/activate` で `~/` 配下のシンボリックリンクと activation script が走る
-5. `home.activation.mergeNpmrc` がベース `.npmrc` と `~/.npmrc_local` をマージ
-6. `.local/bin/zellij-*` 等の自作スクリプトも展開される
+1. ユーザーが`make home-manager-apply`を実行する
+2. Makeが`flake-update-darwin`で`darwin/flake.lock`を更新する
+3. `cd darwin && nix build path:.#homeConfigurations.home.activationPackage --override-input nixvim-config ../nixvim`が実行される
+4. `./result/activate`により`~/`配下のシンボリックリンクとactivation scriptが走る
+5. `home.activation.mergeNpmrc`がベース`.npmrc`と`~/.npmrc_local`をマージする
+6. `.local/bin/zellij-*`などの自作スクリプトも展開される
