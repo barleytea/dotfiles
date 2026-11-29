@@ -27,11 +27,11 @@
 
   casks = [
     "alt-tab"
+    "antigravity-cli"
     "apparency"
     "appcleaner"
     "caffeine"
     "cmux"
-    "cursor"
     "devutils"
     "dbeaver-community"
     "finicky"

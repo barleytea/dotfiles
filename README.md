@@ -162,7 +162,7 @@ Documentation is available as Claude Code skills in `.claude/skills/`. These ski
 
 - [neovim](https://neovim.io/) - editor
 - [vscode](https://code.visualstudio.com/) - editor
-- [cursor](https://www.cursor.com/) - editor
+- [cursor](https://www.cursor.com/) - editor (NixOS)
 
 ### Terminals
 

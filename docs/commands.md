@@ -21,6 +21,20 @@
 
 > ⚠️ `home-manager-apply` は内部で `flake-update-darwin` を呼ぶ副作用がある（lock を必ず更新する）。lock を変えたくないときは `make home-manager-switch` を使うこと。
 
+### Antigravity CLI（Apple Silicon Mac）
+
+`darwin/homebrew/packages.nix` の `antigravity-cli` cask が Google の配布物を取得する。
+Homebrew がバージョンと SHA-256 を管理し、展開前に配布物を検証する。
+固定 nixpkgs にも同名パッケージがあるが、macOS では既存の Homebrew 経由で更新を受け取れるようにした。
+cask のラッパーが CLI の自己更新を無効にするため、Nix ストアに書き込まず Homebrew 内で更新が完結する。
+配布経路の詳細は [Google の公式ガイド](https://antigravity.google/docs/cli/getting-started) と
+[Homebrew の cask 定義](https://github.com/Homebrew/homebrew-cask/blob/main/Casks/a/antigravity-cli.rb) を参照する。
+
+Homebrew の宣言をまとめて反映するには `make nix-darwin-homebrew-apply` を使う。
+CLI だけを導入する場合は `brew install --cask antigravity-cli` を実行する。
+更新は `brew upgrade --cask antigravity-cli` で行う。
+新しい zsh を開き、`command -v agy` と `agy --version` で確認する。
+
 ### GitHub HTTPS 認証
 
 macOS では、Home Manager が `https://github.com/` への Git 接続に GitHub CLI の
