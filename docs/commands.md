@@ -105,7 +105,7 @@ NixOS側には`home-manager-apply`相当のターゲットはない。Home Manag
 | `make mise-list` | ツール一覧 |
 | `make mise-config` | miseの設定表示 |
 
-Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。Nixが管理する`review-*`と`imozuru`は維持され、全件同期では管理対象スキルやスキル内の古いファイルも整理される。
+Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。Nixが管理する`review-*`と`imozuru`、`imozuru-x`は維持され、全件同期では管理対象スキルやスキル内の古いファイルも整理される。
 
 ```sh
 # dotfiles のリポジトリルートから実行
@@ -116,6 +116,12 @@ mise run agent-skills --only nihongo
 # skill を探す
 gh skill search cloudflare
 ```
+
+#### imozuru-xの導入と更新
+
+macOSでは `make nix-darwin-check` の後に `make home-manager-apply`、NixOSでは `make nixos-build` の後に `make nixos-switch` を実行する。Home ManagerがPython 3とスキルを配備する。更新時は [x-skill.nix](../modules/home/imozuru/x-skill.nix) の `rev`、`hash`、必要に応じて `version` を更新し、上流差分とリダイレクト拒否パッチを確認してからビルドする。
+
+認証は利用時に行う。Grok CLIは別途用意し、その認証情報は利用者の `~/.grok`（または `GROK_HOME`）に置く。xAI APIを使う場合は、実行プロセスにだけ `XAI_API_KEY` を渡す。鍵や認証ファイルはdotfiles、Nixの式・設定、生成設定に書かない。Grokバックエンドは一時HOMEから既存のGrok設定ディレクトリを参照するため、そのディレクトリの内容はGrok CLIからアクセスできる。
 
 同期対象は`modules/home/agent-skills/registry.json`に宣言する。`nihongo`の定義は`modules/home/claude/config/skills/nihongo/`に置き、Claude向けにはHome Managerがリンクし、`~/.agents/skills/`へはこのタスクがコピーする。`--only`を指定すると対象スキルだけを更新し、他の管理対象を削除しない。外部スキル用の`gh`はDarwin / NixOSではNix、Windows CTFのWSLではaptで導入する。`gh skill`はGitHub CLIのpreview機能である。以前`npx skills`などで入れたスキルは自動で移行されないため、同期タスクを実行して宣言済みのスキルを導入する。
 
@@ -159,7 +165,7 @@ codex plugin add pstack@pstack-claude
 | NixOS PR検証 | `make nixos-build` | `nix build path:.#nixosConfigurations.desktop.config.system.build.toplevel ...`を直接実行 |
 | nixvim PR検証 | `nix build ./nixvim` | `nix build .#packages.<system>.default --no-write-lock-file` |
 
-NixOS CIのtoplevelとnixvimの確認は、依存関係と設定の評価を目的に`--dry-run`で行う。imozuruのskill sourceは同じNixOS inputで`nix build --no-link`を実行し、checkPhaseを含むLinux実ビルドを確認する。
+NixOS CIのtoplevelとnixvimの確認は、依存関係と設定の評価を目的に`--dry-run`で行う。`imozuru` と `imozuru-x` のskill sourceは同じNixOS inputで`nix build --no-link`を実行し、checkPhaseを含むLinux実ビルドを確認する。
 
 GitHub Actionsのdarwin CIは長時間化を避けるため、`make nix-check-all-ci`を使わず、実適用や`mise install`を伴わないビルド確認に絞っている。Home Managerは`homeConfigurations.ci`を使い、GUIアプリなどの大型`home.packages`をビルド対象から外している。
 

@@ -98,6 +98,8 @@ Agent Skillsの一覧とGitHub由来スキルの導入元は [`modules/home/agen
 
 `~/.agents/skills/` はCodex、Gemini CLI、GitHub Copilotで共有する。Claudeの `~/.claude/skills/`、Codex旧形式の `~/.codex/skills/`、Cursorの `~/.cursor/skills/` には共通mise taskがリンクを置く。
 
+Home Managerで固定配布する `imozuru` と `imozuru-x` は `modules/home/imozuru/` で管理する。`imozuru-x` の更新手順と実行時の認証情報の扱いは [docs/commands.md](docs/commands.md#imozuru-xの導入と更新) を参照。
+
 ---
 
 ## 4. コーディングスタイル

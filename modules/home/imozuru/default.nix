@@ -43,6 +43,8 @@
     '';
   };
 
+  imozuruX = import ./x-skill.nix {inherit pkgs;};
+
   # ~/.agents/skills は Codex / Gemini CLI / GitHub Copilot が共通で読む Agent Skills 標準の置き場。
   # ~/.codex/skills は Codex の旧バージョン向け（modules/home/ai-guardrails と同じ扱い）。
   skillRoots = [
@@ -52,5 +54,8 @@
     ".cursor/skills"
   ];
 in {
-  home.file = lib.genAttrs (map (root: "${root}/imozuru") skillRoots) (_: {source = imozuru;});
+  home.file =
+    lib.genAttrs (map (root: "${root}/imozuru") skillRoots) (_: {source = imozuru;})
+    // lib.genAttrs (map (root: "${root}/imozuru-x") skillRoots) (_: {source = imozuruX;});
+  home.packages = [pkgs.python3];
 }
