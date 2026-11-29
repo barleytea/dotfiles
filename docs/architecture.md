@@ -50,7 +50,7 @@ darwin/
     └── <tool>/            tool 別モジュール（alacritty/atuin/mise/zellij/…）
 ```
 
-flake outputsは3種類ある。`homeConfigurations.home`は`make home-manager-apply`で適用し、`darwinConfigurations.all`は`make nix-darwin-apply`でsystemとhomebrewを一括適用する。部分適用には`darwinConfigurations.homebrew`と`darwinConfigurations.system`を使う。
+flake outputsは複数ある。`homeConfigurations.home`は`make home-manager-apply`で適用し、`darwinConfigurations.all`は`make nix-darwin-apply`でsystemとhomebrewを一括適用する。部分適用には`darwinConfigurations.homebrew`と`darwinConfigurations.system`を使う。Google Drive for desktopを含む個人用Macでは`darwinConfigurations.homebrew-personal`を使い、`make nix-darwin-homebrew-personal-apply`でHomebrew設定を適用する。Google Driveは`darwin/homebrew/packages.nix`の`personalCasks`で管理し、共通の`casks`には含めない。
 
 `nixvim-config`はinputとして`git+file:..?dir=nixvim`から取り込み、CIでは`--override-input`でローカルパスに差し替える。同様に`ai-guardrails`を`github:barleytea/ai-guardrails`として`darwin/flake.nix`と`nixos/flake.nix`の両方に持ち、`programs.ai-guardrails.enable = true`で`review-*`および`external-*`スキルを供給する。
 

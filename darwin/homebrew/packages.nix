@@ -53,4 +53,8 @@
     "xquartz"
     "nikitabobko/tap/aerospace"
   ];
+
+  personalCasks = [
+    "google-drive"
+  ];
 }

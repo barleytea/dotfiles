@@ -105,6 +105,10 @@
     darwinConfigurations = {
       all = mkDarwinConfig [ ./default.nix ];
       homebrew = mkDarwinConfig [ ./homebrew/default.nix ];
+      homebrew-personal = mkDarwinConfig [
+        ./homebrew/default.nix
+        ./homebrew/personal.nix
+      ];
       system = mkDarwinConfig [ ./system/default.nix ];
     };
   };
