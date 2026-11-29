@@ -9,11 +9,15 @@ if [[ -o interactive ]] && [[ -x "$(command -v mise)" ]]; then
   if [[ -d "$MISE_DATA_DIR/completions" ]]; then
     fpath=("$MISE_DATA_DIR/completions" $fpath)
   fi
-fi
 
-# mise管理のnpmを先に使い、古いnpm-globalのnpmに隠されないようにする
-path=("${path:#$HOME/.npm-global/bin}" "$HOME/.npm-global/bin")
-rehash
+  # Node.js同梱npmより、min-release-age対応のmise管理npmを優先する
+  mise_npm_bin="$(mise where npm:npm 2>/dev/null)/node_modules/.bin"
+  if [[ -x "$mise_npm_bin/npm" ]]; then
+    path=("$mise_npm_bin" $path)
+    rehash
+  fi
+  unset mise_npm_bin
+fi
 
 # safe-chain: npm/pip/bun 等をラップしてサプライチェーン攻撃を防御
 # `mise run safe-chain-setup` でセットアップ済みの場合のみ有効
