@@ -52,14 +52,20 @@ wrapperは依頼文の意味を判定できない。エージェントが依頼�
 | RDS | `describe-db-instances` | `--region`、`--db-instance-identifier`、`--filters`、`--max-records`、`--marker` |
 | CloudWatch Logs | `describe-log-groups` | `--region`、`--log-group-name-prefix`。prefixは対象名と完全一致しなければ結果を返さない |
 | CloudWatch Logs | `filter-log-events` | 必須：`--log-group-name`、`--start-time`、`--end-time`。任意：`--region`、`--filter-pattern`、`--limit`（`1`から`100`）、wrapper専用`--messages redacted` |
+| Lambda | `get-function-configuration` | 必須：64文字以内の単純な`--function-name`。任意：`--region`、`--qualifier` |
 
-許可範囲はcaller identityと小規模なinventoryの確認に絞っており、他のAWS operationは許可しない。CloudFormationの`describe-stacks`はParametersとOutputsを返し、Parametersに`NoEcho`を指定してもOutputsがマスクされないため除外している。AWSはOutputsにsecretを含めないよう推奨しているが、wrapper側から安全に応答内容を制約できない。 [DescribeStacks API](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_DescribeStacks.html) · [CloudFormationのstack情報](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/service_code_examples.html)
+許可範囲はcaller identity、小規模なinventory、制限したLambda設定metadataの確認に絞っており、他のAWS operationは許可しない。CloudFormationの`describe-stacks`はParametersとOutputsを返し、Parametersに`NoEcho`を指定してもOutputsがマスクされないため除外している。AWSはOutputsにsecretを含めないよう推奨しているが、wrapper側から安全に応答内容を制約できない。 [DescribeStacks API](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_DescribeStacks.html) · [CloudFormationのstack情報](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/service_code_examples.html)
+
+`lambda get-function-configuration`は関数名のみを受け付け、ARNと部分ARNを拒否する。別名やversionは任意の`--qualifier`で指定する。Qualifierは`$LATEST`、`$LATEST.PUBLISHED`、または最大128文字の英数字・underscore・hyphenから成る値を受け付ける。LambdaのAPI応答には認証情報を含み得る`Environment.Variables`がある。wrapperは固定のAWS CLI `--query`を渡し、関数名、runtime、handler、code size、timeout、memory size、更新日時、version、state、更新状態、package type、architectureだけを標準出力へ返す。
+
+queryは`Environment`、role、description、その他のフィールドを出力から除く。これはAWS CLI内で応答を絞るクライアント側処理であり、LambdaのAPI応答そのものがAWS CLIプロセスへ届かなくなるわけではない。wrapperは環境変数の値をagentへ返さない。手元の検証では実AWS応答を使わず、偽CLIと架空の環境変数だけで出力を確認する。 [AWS CLI get-function-configuration reference](https://docs.aws.amazon.com/cli/latest/reference/lambda/get-function-configuration.html)
 
 policy文書、secret値、object内容、その他の任意データを返すread operationも許可しない。operationを追加する場合は具体的な依頼理由を示し、responseと引数を確認する。
 
 ```bash
 ~/.local/bin/aws-readonly --environment <登録済み label> --profile <実際の profile 名> sts get-caller-identity
 ~/.local/bin/aws-readonly --environment <登録済み label> --profile <実際の profile 名> ec2 describe-instances --region <region> --filters 'Name=tag:Environment,Values=<value>'
+~/.local/bin/aws-readonly --environment <登録済み label> --profile <実際の profile 名> lambda get-function-configuration --function-name <function name> --region <region>
 ```
 
 CloudWatch Logsではexact group名を毎回指定する。`describe-log-groups`は指定名をprefixとして`limit=1`、`--no-paginate`で問い合わせ、応答から完全一致するgroupだけを選ぶ。出力するmetadataはgroup名、作成時刻、retention日数、stored bytes、log classに限る。
