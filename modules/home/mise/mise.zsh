@@ -11,6 +11,10 @@ if [[ -o interactive ]] && [[ -x "$(command -v mise)" ]]; then
   fi
 fi
 
+# mise管理のnpmを先に使い、古いnpm-globalのnpmに隠されないようにする
+path=("${path:#$HOME/.npm-global/bin}" "$HOME/.npm-global/bin")
+rehash
+
 # safe-chain: npm/pip/bun 等をラップしてサプライチェーン攻撃を防御
 # `mise run safe-chain-setup` でセットアップ済みの場合のみ有効
 if [[ -f "$HOME/.safe-chain/scripts/init-posix.sh" ]]; then

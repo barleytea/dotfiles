@@ -17,6 +17,3 @@ export PATH="$HOME/.local/share/go/bin:$PATH"
 
 # local
 export PATH="$HOME/.local/bin:$PATH"
-
-# npm global
-export PATH="$HOME/.npm-global/bin:$PATH"
