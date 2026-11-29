@@ -48,6 +48,7 @@ require_cmd perl
 CONFIG_FILE="$ROOT_DIR/modules/home/mise/config.toml"
 
 COMMON_TOOLS=(
+  "npm:npm"
   "npm:aws-cdk"
   "npm:@redocly/cli"
   "npm:corepack"
@@ -152,6 +153,10 @@ process_tool() {
   local allowed_major=""
   local current
   local target
+
+  if [[ "$tool" == "npm:npm" ]]; then
+    allowed_major="11"
+  fi
 
   if [[ "$tool" == "npm:aws-cdk" ]]; then
     allowed_major="2"

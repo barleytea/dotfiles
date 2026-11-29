@@ -9,6 +9,11 @@
       "automerge": false
     },
     {
+      "matchManagers": ["mise"],
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "7 days"
+    },
+    {
       "matchPackageNames": ["aws-cdk"],
       "matchManagers": ["mise"],
       "allowedVersions": "<3"

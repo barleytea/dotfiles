@@ -1,4 +1,6 @@
 [tools]
+# Node.js同梱npmとは独立して固定し、min-release-ageを認識させる
+"npm:npm" = "11.21.3"
 node = "24"
 go = "1.27.3"
 uv = "0.13.9"
