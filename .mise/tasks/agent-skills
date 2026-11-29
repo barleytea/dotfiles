@@ -91,7 +91,12 @@ selected_specs=()
 should_prune=true
 case "${mode}" in
     sync|--ensure)
-        selected_specs=("${syncable_specs[@]}" "${nix_managed_specs[@]}")
+        if [[ ${#syncable_specs[@]} -gt 0 ]]; then
+            selected_specs+=("${syncable_specs[@]}")
+        fi
+        if [[ ${#nix_managed_specs[@]} -gt 0 ]]; then
+            selected_specs+=("${nix_managed_specs[@]}")
+        fi
         ;;
     --only)
         requested_skill="${2:-}"
@@ -126,13 +131,15 @@ for skill_spec in "${selected_specs[@]}"; do
 done
 
 needs_gh=false
-for skill_spec in "${install_specs[@]}"; do
-    IFS='|' read -r skill_type _ _ _ <<<"${skill_spec}"
-    if [[ "${skill_type}" == "remote" ]]; then
-        needs_gh=true
-        break
-    fi
-done
+if [[ ${#install_specs[@]} -gt 0 ]]; then
+    for skill_spec in "${install_specs[@]}"; do
+        IFS='|' read -r skill_type _ _ _ <<<"${skill_spec}"
+        if [[ "${skill_type}" == "remote" ]]; then
+            needs_gh=true
+            break
+        fi
+    done
+fi
 
 if [[ "${needs_gh}" == true ]] && ! gh skill --help >/dev/null 2>&1; then
     echo "Error: GitHub CLI gh skill is unavailable. Update gh before syncing Agent Skills." >&2
@@ -218,6 +225,7 @@ staging="$(mktemp -d "${HOME}/.agents/skills.staging.XXXXXX")"
 manifest_tmp=""
 link_manifest_tmp=""
 cleanup() {
+    local exit_status=$?
     rm -rf -- "${staging}"
     if [[ -n "${manifest_tmp}" ]]; then
         rm -f -- "${manifest_tmp}"
@@ -225,31 +233,34 @@ cleanup() {
     if [[ -n "${link_manifest_tmp}" ]]; then
         rm -f -- "${link_manifest_tmp}"
     fi
+    return "${exit_status}"
 }
 trap cleanup EXIT
 
-selected_names=()
-for skill_spec in "${install_specs[@]}"; do
-    IFS='|' read -r skill_type skill_name skill_source skill_selector <<<"${skill_spec}"
-    selected_names+=("${skill_name}")
-    if [[ "${skill_type}" == "remote" ]]; then
-        gh skill install "${skill_source}" "${skill_selector}" \
-            --dir "${staging}" --force
-    else
-        if [[ ! -f "${skill_source}/SKILL.md" ]]; then
-            echo "Error: local Agent Skill ${skill_name} is missing SKILL.md." >&2
+staged_names=()
+if [[ ${#install_specs[@]} -gt 0 ]]; then
+    for skill_spec in "${install_specs[@]}"; do
+        IFS='|' read -r skill_type skill_name skill_source skill_selector <<<"${skill_spec}"
+        staged_names+=("${skill_name}")
+        if [[ "${skill_type}" == "remote" ]]; then
+            gh skill install "${skill_source}" "${skill_selector}" \
+                --dir "${staging}" --force
+        else
+            if [[ ! -f "${skill_source}/SKILL.md" ]]; then
+                echo "Error: local Agent Skill ${skill_name} is missing SKILL.md." >&2
+                exit 1
+            fi
+            cp -R "${skill_source}" "${staging}/${skill_name}"
+        fi
+    done
+
+    for skill_name in "${staged_names[@]}"; do
+        if [[ ! -f "${staging}/${skill_name}/SKILL.md" ]]; then
+            echo "Error: Agent Skill ${skill_name} was not staged correctly." >&2
             exit 1
         fi
-        cp -R "${skill_source}" "${staging}/${skill_name}"
-    fi
-done
-
-for skill_name in "${selected_names[@]}"; do
-    if [[ ! -f "${staging}/${skill_name}/SKILL.md" ]]; then
-        echo "Error: Agent Skill ${skill_name} was not staged correctly." >&2
-        exit 1
-    fi
-done
+    done
+fi
 
 if [[ "${should_prune}" == true && -f "${manifest}" ]]; then
     while IFS= read -r previous_skill; do
@@ -278,20 +289,22 @@ if [[ "${should_prune}" == true && -f "${manifest}" ]]; then
     done <"${manifest}"
 fi
 
-for skill_name in "${selected_names[@]}"; do
-    target="${skills_root}/${skill_name}"
-    backup="${staging}/.previous-${skill_name}"
-    if [[ -e "${target}" || -L "${target}" ]]; then
-        mv -- "${target}" "${backup}"
-    fi
-    if ! mv -- "${staging}/${skill_name}" "${target}"; then
-        if [[ -e "${backup}" || -L "${backup}" ]]; then
-            mv -- "${backup}" "${target}"
+if [[ ${#staged_names[@]} -gt 0 ]]; then
+    for skill_name in "${staged_names[@]}"; do
+        target="${skills_root}/${skill_name}"
+        backup="${staging}/.previous-${skill_name}"
+        if [[ -e "${target}" || -L "${target}" ]]; then
+            mv -- "${target}" "${backup}"
         fi
-        echo "Error: could not replace Agent Skill ${skill_name}." >&2
-        exit 1
-    fi
-done
+        if ! mv -- "${staging}/${skill_name}" "${target}"; then
+            if [[ -e "${backup}" || -L "${backup}" ]]; then
+                mv -- "${backup}" "${target}"
+            fi
+            echo "Error: could not replace Agent Skill ${skill_name}." >&2
+            exit 1
+        fi
+    done
+fi
 
 for skill_spec in "${selected_specs[@]}"; do
     IFS='|' read -r skill_type skill_name _ _ <<<"${skill_spec}"
@@ -310,11 +323,13 @@ link_manifest_names=()
 append_unique_link() {
     local candidate="$1"
     local existing
-    for existing in "${link_manifest_names[@]}"; do
-        if [[ "${existing}" == "${candidate}" ]]; then
-            return 0
-        fi
-    done
+    if [[ ${#link_manifest_names[@]} -gt 0 ]]; then
+        for existing in "${link_manifest_names[@]}"; do
+            if [[ "${existing}" == "${candidate}" ]]; then
+                return 0
+            fi
+        done
+    fi
     link_manifest_names+=("${candidate}")
 }
 
@@ -352,7 +367,10 @@ append_unique() {
 if [[ "${should_prune}" == true ]]; then
     manifest_names=("${skill_names[@]}")
 else
-    manifest_names=("${selected_names[@]}")
+    for skill_spec in "${selected_specs[@]}"; do
+        IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
+        manifest_names+=("${skill_name}")
+    done
     if [[ -f "${manifest}" ]]; then
         while IFS= read -r previous_skill; do
             if [[ "${previous_skill}" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
