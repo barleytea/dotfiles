@@ -67,6 +67,10 @@ nix-darwin-homebrew-apply: ## nix-darwinのHomebrew設定のみを適用しま�
 	$(NIX_SOURCE_CMD) \
 	cd darwin && sudo -H nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake path:.#homebrew --impure --no-write-lock-file --option allow-dirty-locks true --override-input nixvim-config "$(NIXVIM_CONFIG_INPUT)" --override-input dotfiles-shared "$(DOTFILES_SHARED_INPUT)"
 
+nix-darwin-homebrew-personal-apply: ## 個人用MacにHomebrew設定とGoogle Driveを適用します
+	$(NIX_SOURCE_CMD) \
+	cd darwin && sudo -H nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake path:.#homebrew-personal --impure --no-write-lock-file --option allow-dirty-locks true --override-input nixvim-config "$(NIXVIM_CONFIG_INPUT)" --override-input dotfiles-shared "$(DOTFILES_SHARED_INPUT)"
+
 nix-darwin-system-apply: ## nix-darwinのシステム設定のみを適用します（Finder、Dock等の設定）
 	$(NIX_SOURCE_CMD) \
 	cd darwin && sudo -H nix --extra-experimental-features "nix-command flakes" run nix-darwin -- switch --flake path:.#system --impure --no-write-lock-file --option allow-dirty-locks true --override-input nixvim-config "$(NIXVIM_CONFIG_INPUT)" --override-input dotfiles-shared "$(DOTFILES_SHARED_INPUT)"

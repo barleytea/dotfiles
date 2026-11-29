@@ -13,6 +13,7 @@
 | `make home-manager-build` | ビルドのみ | なし |
 | `make nix-darwin-apply` | nix-darwinの`all`設定を適用 | なし（apply時は更新せず） |
 | `make nix-darwin-homebrew-apply` | Homebrew設定のみ | なし |
+| `make nix-darwin-homebrew-personal-apply` | 個人用Mac向けHomebrew設定（Google Driveを含む） | なし |
 | `make nix-darwin-system-apply` | system.defaultsのみ | なし |
 | `make nix-darwin-check` | ビルドチェックのみ | なし |
 | `make nix-update-all` | チャンネル更新 + HM apply + nix-darwin apply | あり |
@@ -20,6 +21,8 @@
 | `make nix-check-all-ci` | チャンネル更新 + HM switch + nix-darwin check（旧CI互換、lock更新なし） | なし |
 
 > 注意：`home-manager-apply`は内部で`flake-update-darwin`を呼び出し、lockを必ず更新する。lockを変えたくないときは`make home-manager-switch`を使う。
+
+Google Drive for desktopは共通のHomebrew一覧に含めず、個人用プロファイルだけに追加している。個人用Macでのみ`make nix-darwin-homebrew-personal-apply`を実行する。通常の`make nix-darwin-homebrew-apply`と`make nix-darwin-apply`には含まれない。
 
 ### Antigravity CLI（Apple Silicon Mac）
 

@@ -67,6 +67,8 @@
 
 各 OS ディレクトリは独立した flake のまま、HM モジュールの共通部分だけ `modules/home/` に集約して `inputs.dotfiles-shared` 経由で参照する。詳細は **`docs/architecture.md`** を参照。
 
+DarwinのGoogle Drive for desktopは個人用Homebrewプロファイルにのみ登録する。通常の`all` / `homebrew`出力には含めない。出力と適用方法は **`docs/architecture.md`** と **`docs/commands.md`** を参照。
+
 ---
 
 ## 3. 主要コマンド（抜粋）
@@ -76,6 +78,7 @@
 | ヘルプ表示 | `make help` |
 | macOS HM 適用 | `make home-manager-apply` |
 | macOS 全体適用 | `make nix-darwin-apply` |
+| 個人用MacのHomebrew適用 | `make nix-darwin-homebrew-personal-apply` |
 | macOS ビルドチェック | `make nix-darwin-check` |
 | NixOS 適用 | `make nixos-switch` |
 | NixOS ビルドチェック | `make nixos-build` |
