@@ -105,7 +105,7 @@ NixOS側には`home-manager-apply`相当のターゲットはない。Home Manag
 | `make mise-list` | ツール一覧 |
 | `make mise-config` | miseの設定表示 |
 
-Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。有効なNix store symlinkはHome Manager管理として維持し、同期対象から除外する。Home ManagerはTypeSafe AI skillを固定コミットから配布する。全件同期ではmise管理対象スキルやスキル内の古いファイルも整理される。
+Agent Skillsは`modules/home/agent-skills/registry.json`のレジストリに従ってmiseタスクで同期する。外部スキルは空のstagingに導入し、dotfiles管理のスキルは同じstagingにローカルコピーしてから、対象スキルだけを`~/.agents/skills`内で置き換える。Claude、Codex旧形式、Cursor向けリンクも同時に同期する。有効なNix store symlinkはHome Manager管理として維持し、スキル本体は同期で置き換えず、互換リンクは維持する。Home ManagerはTypeSafe AI skillを固定コミットから配布する。既存の`~/.agents/skills/typesafe-ai`が実ディレクトリの場合は、先に管理対象外の場所へバックアップし、その後Home Managerを適用する。全件同期ではmise管理対象スキルやスキル内の古いファイルも整理される。
 
 ```sh
 # dotfiles のリポジトリルートから実行

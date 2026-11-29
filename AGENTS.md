@@ -98,7 +98,7 @@ Agent Skillsの一覧とGitHub由来スキルの導入元は [`modules/home/agen
 
 `~/.agents/skills/` はCodex、Gemini CLI、GitHub Copilotで共有する。Claudeの `~/.claude/skills/`、Codex旧形式の `~/.codex/skills/`、Cursorの `~/.cursor/skills/` には共通mise taskがリンクを置く。
 
-Home Managerで固定配布する `imozuru` と `imozuru-x` は `modules/home/imozuru/`、TypeSafe AI skillは `modules/home/typesafe-ai/` で管理する。TypeSafe AI skillはMITライセンスの上流コミットを固定し、既存の手動配置と一致する版を配る。Agent Skills同期タスクは`~/.agents/skills/`内の有効なNix store symlinkをHome Manager管理として扱う。詳細は [docs/architecture.md](docs/architecture.md) を参照。
+Home Managerで固定配布する `imozuru` と `imozuru-x` は `modules/home/imozuru/`、TypeSafe AI skillは `modules/home/typesafe-ai/` で管理する。TypeSafe AI skillはMITライセンスの上流コミットを固定し、既存の手動配置と一致する版を配る。既存の実ディレクトリがある場合はHome Manager適用前に管理対象外の場所へバックアップする。Agent Skills同期タスクはNix store symlinkを置き換えず、互換リンクを維持する。詳細は [docs/architecture.md](docs/architecture.md) を参照。
 
 ---
 
