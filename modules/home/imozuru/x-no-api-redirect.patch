@@ -1,0 +1,57 @@
+diff --git a/skills/imozuru-x/scripts/x_search.py b/skills/imozuru-x/scripts/x_search.py
+index daed256..6c8000c 100644
+--- a/skills/imozuru-x/scripts/x_search.py
++++ b/skills/imozuru-x/scripts/x_search.py
+@@ -261,14 +261,22 @@ def run_process(
+     return CommandResult(proc.returncode, out, err)
+ 
+ 
++class NoApiRedirect(urllib.request.HTTPRedirectHandler):
++    """認証ヘッダーを付けたリクエストは当初の接続先に限定する。"""
++
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        return None
++
++
+ def urlopen_post(url: str, headers: Mapping[str, str], body: bytes, timeout: float) -> HttpResponse:
+     """urllib で POST する。HTTP エラーも例外にせず、ステータスと本文を返す。"""
+     request = urllib.request.Request(url, data=body, headers=dict(headers), method="POST")
+     try:
+-        with urllib.request.urlopen(request, timeout=timeout) as resp:  # noqa: S310 固定の https URL だけを渡す
++        with urllib.request.build_opener(NoApiRedirect).open(request, timeout=timeout) as resp:
+             return HttpResponse(resp.status, resp.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace"))
+     except urllib.error.HTTPError as exc:
+-        return HttpResponse(exc.code, exc.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace"))
++        with exc:
++            return HttpResponse(exc.code, exc.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace"))
+ 
+ 
+ def _symlink_dir(target: Path, link: Path) -> None:
+diff --git a/tests/test_x_search.py b/tests/test_x_search.py
+index 99289e9..7283383 100644
+--- a/tests/test_x_search.py
++++ b/tests/test_x_search.py
+@@ -100,6 +100,23 @@ class FakeRunner:
+         return outcome
+ 
+ 
++class ApiTransportTests(unittest.TestCase):
++    def test_authenticated_post_rejects_redirects(self) -> None:
++        from email.message import Message
++
++        response = io.BytesIO(b"")
++        response.code = 302
++        response.msg = "Found"
++        headers = Message()
++        headers["Location"] = "https://example.invalid/"
++        response.info = lambda: headers
++
++        with mock.patch.object(x.urllib.request.HTTPSHandler, "https_open", return_value=response) as transport:
++            result = x.urlopen_post(x.API_URL, {"Authorization": f"Bearer {KEY}"}, b"{}", 5)
++        self.assertEqual(result.status, 302)
++        self.assertEqual(transport.call_count, 1)
++
++
+ class FakeHttp:
+     def __init__(self, *outcomes: Any) -> None:
+         self.outcomes = list(outcomes)

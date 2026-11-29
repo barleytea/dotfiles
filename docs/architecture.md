@@ -150,9 +150,11 @@ GitHub由来のAgent Skillは共通の`~/.agents/skills/`に配備し、Claude�
 
 第三者Agent Skillの`imozuru`（芋づる式の調べもの）は、`modules/home/imozuru/`が`fetchFromGitHub`でcommitを固定し、セキュリティレビューで見つけた穴を塞ぐ`hardening.patch`を当ててから配布する。ビルド時には上流のテストとパッチで追加したテストを実行する。配備先は`~/.agents/skills`（Codex / Gemini CLI / GitHub Copilot）、`~/.claude/skills`、`~/.codex/skills`（Codex旧互換）、`~/.cursor/skills`である。上流を更新するときは`rev`と`hash`を上げ、差分をレビューしてからパッチを作り直す。`.patch`は空のコンテキスト行に末尾空白を含むため、pre-commitの`trailing-whitespace`から除外している。
 
+`imozuru-x`は同じHome Managerモジュールから、上流コミットを固定して同じ4つのディレクトリに配備する。成果物にはスキル本体とMITライセンスが入る。ビルド中は認証や外部通信を模擬するテストを実行し、配布版のxAI APIクライアントは認証ヘッダー付きリクエストのリダイレクトを拒否する。適用と認証の手順は [imozuru-xの導入と更新](commands.md#imozuru-xの導入と更新) を参照。
+
 `review-*`および`external-*`（`natural-japanese`など）スキルは手動配置せず、flake inputの`ai-guardrails`（`programs.ai-guardrails.enable = true`）が`~/.claude/skills/`へ自動インストールする。`review-*`は共通モジュールがAgent Skills必須メタデータを補完して`~/.agents/skills/`とCodex旧互換の`~/.codex/skills/`にも公開するため、CodexとGeminiのスキル一覧にも表示される。Codexはスキル一覧をセッション開始時に読み込むため、Home Manager適用後は既存のCodexセッションを終了して再起動する。
 
-`.mise/tasks/agent-skills`は`modules/home/agent-skills/registry.json`を読み、外部スキルを空のstaging directoryへ`gh skill install`し、dotfiles内のスキルはローカルコピーする。導入が成功してから`~/.agents/skills/`を更新し、Claude・Codex旧形式・Cursorの個別リンクも整える。`--only <skill-name>`を指定すると単一スキルのみを更新して他の管理対象を維持する。`--ensure`はローカルスキルと定義元の差分や各リンクの状態も確認する。Nixが同じ場所へ配る`review-*`と`imozuru`のsymlinkには触れない。前回同期したスキル名は`XDG_STATE_HOME`配下のmanifestで管理し、宣言を外したスキルも全件同期時に片付ける。NixおよびWindows CTFの自動セットアップは同じタスクを`--ensure`で呼び出すため、必要なスキルがすでにあればネットワーク更新を行わない。通常の更新はリポジトリルートから`mise run agent-skills`を実行する。`gh`自体はNixまたはWindows CTFのaptが管理する。
+`.mise/tasks/agent-skills`は`modules/home/agent-skills/registry.json`を読み、外部スキルを空のstaging directoryへ`gh skill install`し、dotfiles内のスキルはローカルコピーする。導入が成功してから`~/.agents/skills/`を更新し、Claude・Codex旧形式・Cursorの個別リンクも整える。`--only <skill-name>`を指定すると単一スキルのみを更新して他の管理対象を維持する。`--ensure`はローカルスキルと定義元の差分や各リンクの状態も確認する。Nixが同じ場所へ配る`review-*`と`imozuru`、`imozuru-x`のsymlinkには触れない。前回同期したスキル名は`XDG_STATE_HOME`配下のmanifestで管理し、宣言を外したスキルも全件同期時に片付ける。NixおよびWindows CTFの自動セットアップは同じタスクを`--ensure`で呼び出すため、必要なスキルがすでにあればネットワーク更新を行わない。通常の更新はリポジトリルートから`mise run agent-skills`を実行する。`gh`自体はNixまたはWindows CTFのaptが管理する。
 
 Codex向けpstackはCursor公式版ではなく、Cursor版のワークフローをCodex向けに移植した外部pluginを使う。`install-plugins.sh`でmarketplace sourceのcommitを固定し、sparse checkoutで`.agents/plugins/`と`plugins/pstack/`のみを取得する。導入後のモデル設定はCodex内で`$setup-pstack`を実行して`~/.codex/pstack-models.md`に保存する。SessionStart hookはCodexの`/hooks`で内容を確認してtrustするまで実行されない。
 
