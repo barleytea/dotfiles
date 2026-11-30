@@ -47,6 +47,21 @@ is_managed_skill() {
     return 1
 }
 
+is_adoptable_existing_skill() {
+    local skill_type="$1"
+    local skill_name="$2"
+    local skill_source="$3"
+    local target="${skills_root}/${skill_name}"
+
+    [[ "${mode}" == "--ensure" ]] || return 1
+    [[ -d "${target}" && ! -L "${target}" && -f "${target}/SKILL.md" ]] || return 1
+    is_managed_skill "${skill_name}" && return 1
+    if [[ "${skill_type}" == "remote" ]]; then
+        return 0
+    fi
+    [[ "${skill_type}" == "local" ]] && diff -qr "${skill_source}" "${target}" >/dev/null
+}
+
 is_managed_link() {
     local requested_link="$1"
     local managed_link
@@ -124,8 +139,9 @@ esac
 
 install_specs=()
 for skill_spec in "${selected_specs[@]}"; do
-    IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
-    if ! is_nix_managed_skill "${skills_root}/${skill_name}"; then
+    IFS='|' read -r skill_type skill_name skill_source _ <<<"${skill_spec}"
+    if ! is_nix_managed_skill "${skills_root}/${skill_name}" \
+        && ! is_adoptable_existing_skill "${skill_type}" "${skill_name}" "${skill_source}"; then
         install_specs+=("${skill_spec}")
     fi
 done
@@ -182,6 +198,10 @@ if [[ "${mode}" == "--ensure" ]]; then
             needs_install=true
             break
         fi
+        if is_adoptable_existing_skill "${skill_type}" "${skill_name}" "${skill_source}"; then
+            needs_install=true
+            break
+        fi
         if [[ "${skill_type}" == "local" ]] && ! diff -qr "${skill_source}" "${target}" >/dev/null; then
             needs_install=true
             break
@@ -204,9 +224,13 @@ if [[ "${mode}" == "--ensure" ]]; then
 fi
 
 for skill_spec in "${selected_specs[@]}"; do
-    IFS='|' read -r _ skill_name _ _ <<<"${skill_spec}"
+    IFS='|' read -r skill_type skill_name skill_source _ <<<"${skill_spec}"
     target="${skills_root}/${skill_name}"
     if is_nix_managed_skill "${target}"; then
+        continue
+    fi
+    if is_adoptable_existing_skill "${skill_type}" "${skill_name}" "${skill_source}"; then
+        echo "Adopting existing Agent Skill ${skill_name} without changing its files."
         continue
     fi
     if [[ ( -e "${target}" || -L "${target}" ) ]] && ! is_managed_skill "${skill_name}"; then

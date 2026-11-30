@@ -100,6 +100,8 @@ Agent Skillsの一覧とGitHub由来スキルの導入元は [`modules/home/agen
 
 Home Managerで固定配布する `imozuru` と `imozuru-x` は `modules/home/imozuru/`、TypeSafe AI skillは `modules/home/typesafe-ai/` で管理する。TypeSafe AI skillはMITライセンスの上流コミットを固定し、既存の手動配置と一致する版を配る。既存の実ディレクトリがある場合はHome Manager適用前に管理対象外の場所へバックアップする。Agent Skills同期タスクはNix store symlinkを置き換えず、互換リンクを維持する。詳細は [docs/architecture.md](docs/architecture.md) を参照。
 
+Home Managerの `--ensure` は、すでにある未管理のremote skillをファイル変更なしで引き継ぐ。local skillはdotfilesの正本と一致する場合だけ引き継ぐ。明示的な同期は、manifestにない既存ファイルを上書きしない。
+
 ---
 
 ## 4. コーディングスタイル
