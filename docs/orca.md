@@ -45,3 +45,9 @@ mise run orca-bot-diff reviewer "/path/to/registered-reviewer-folder"
 Reviewerでリポジトリ管理している定義はSoulのみ。実行ホストでBotが使うエージェントからai-guardrailsの`review-*`と`review-ui-design`を読めるようにする。DarwinとNixOSの固定版はai-guardrailsのPR #2を含み、Home Manager構成では`review-ui-design`の配置先がClaude Code向けの`~/.claude/skills/`とCodex向けの`~/.agents/skills/`に定義されている。別ホストで動かす場合は、そのホストのBot実行ユーザーに配置する。手元の設定を更新しても別ホストのスキルは更新されない。 [ai-guardrails #2](https://github.com/barleytea/ai-guardrails/pull/2)
 
 OrcaのBotと通常のエージェントではスキルの探索先が異なる場合があるため、Reviewerの新規チャットで対象スキルを使えることを確かめる。見つからなければ、実行ホストのBotフォルダに正規のスキルを`skills/<スキル名>/SKILL.md`として配置し、Skills表示と新規チャットで再確認する。この配置を使う場合は、ai-guardrails更新時にローカルのコピーも見直す。レビュー依頼には対象の差分・画面と、対象プロジェクトのデザイン標準を参照できる場所を添える。 [Orca 1.4.272の専用スキル実装](https://github.com/stablyai/orca/blob/v1.4.272/src/main/bots/bot-own-skills.ts)
+
+## ReviewerのGitHubレビュー依頼
+
+GitHubコネクタは `github.review_requested` を自動化の起動イベントにできる。Reviewer BotのGitHub接続先を `tokyucorp` 組織に限定し、その組織の全リポジトリでこのイベントを有効にする。組織全体に接続できない場合は、リポジトリを個別に指定し、新しいリポジトリを追加したときに自動化の範囲も更新する。 [OrcaのGitHubコネクタ](https://orca.dev/docs/bots/connectors)
+
+自動化はレビュー依頼ごとに新しい実行を始め、結果をReviewer Botのチャットに返す。GitHubにはコメントやレビューを投稿せず、承認、変更要求、マージも依頼者が明示した場合だけ行う。設定にはOrcaへのサインインと、GitHub Appの組織インストール承認が必要になる。
