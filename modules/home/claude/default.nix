@@ -49,7 +49,8 @@ in
     fi
   '';
 
-  home.activation.createClaudeSymlinks = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  # Agent Skills 同期が Home Manager 配布予定の skill を先に実体で導入すると、後続のリンク作成が失敗する。
+  home.activation.createClaudeSymlinks = lib.hm.dag.entryAfter ["linkGeneration"] ''
     # activation は対話シェルではないため、Claude、GitHub CLI、marketplace の clone に使う git を明示的に PATH へ追加する。
     export PATH="${activationPath}:$PATH"
 
