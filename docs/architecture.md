@@ -19,7 +19,7 @@
 
 共通モジュールとして`modules/home/`に`alacritty/`、`atuin/`、`cz-git/`、`editorconfig/`、`helix/`、`lazygit/`、`sheldon/`、`starship/`、`tmux/`、`yazi/`、`zed/`、`claude/`、`codex/`、`copilot/`、`gemini/`、`git/`、`mise/`、`zellij/`を集約している。このうち`mise/config.toml`と`zellij/config.kdl`は`pkgs.stdenv.isDarwin`でOS差分をNix側から差し替える。
 
-AIエージェント関連のモジュールでは、`claude/`、`codex/`、`gemini/`、`copilot/`が`claude/config/render-agents.nix`を使ってAGENTS.mdを共通レンダリングして配布する。`codex/`は既存の`~/.codex/config.toml`を保持しつつ`approval_policy`・`sandbox_mode`・`sandbox_workspace_write`を上書き適用し、`~/.codex/AGENTS.md`を配備する。同モジュールの`install-plugins.sh`は`michael-denyer/pstack-claude` marketplaceとCodex用pstack pluginを冪等に導入する。`copilot/`は`~/.copilot/instructions/dotfiles-agents.instructions.md`にfrontmatter付きでAGENTS.mdを配備する。
+AIエージェント関連のモジュールでは、`claude/`、`codex/`、`gemini/`、`copilot/`が`claude/config/render-agents.nix`の共通指示を配布する。`codex/`は共通指示に`modules/home/codex/AGENTS.md`を連結して`~/.codex/AGENTS.md`へ配備する。既存の`~/.codex/config.toml`を保持しつつ`approval_policy`・`sandbox_mode`・`sandbox_workspace_write`を上書き適用し、`install-plugins.sh`でCodex用pstack pluginを冪等に導入する。`copilot/`は`~/.copilot/instructions/dotfiles-agents.instructions.md`にfrontmatter付きでAGENTS.mdを配備する。
 
 | 区分 | モジュール | 役割・OS固有の理由 |
 |------|------------|-------------------|
@@ -162,12 +162,12 @@ Codex向けpstackはCursor公式版ではなく、Cursor版のワークフロー
 
 ### 他エージェントへの人格共有（Codex / Gemini / Copilot / Cursor）
 
-`config/AGENTS.md`はClaude Code専用ではなく、gh認証手順をOS別にレンダリングする共有関数`config/render-agents.nix`経由で次のツールにも配布する。
+`config/AGENTS.md`はClaude Code専用ではなく、gh認証手順をOS別にレンダリングする共有関数`config/render-agents.nix`経由で次のツールにも配布する。Codexだけは`modules/home/codex/AGENTS.md`の専用指示を後ろに連結する。
 
 | ツール | モジュール | 配備先 |
 |--------|-----------|--------|
 | Gemini CLI | `modules/home/gemini/` | `~/.gemini/GEMINI.md` |
-| Codex CLI | `modules/home/codex/` | `~/.codex/AGENTS.md`（`config.toml`の`approval_policy`/`sandbox_mode`/`sandbox_workspace_write`も同モジュールが管理） |
+| Codex CLI | `modules/home/codex/` | 共通指示とCodex専用指示を連結した`~/.codex/AGENTS.md`（`config.toml`の`approval_policy`/`sandbox_mode`/`sandbox_workspace_write`も同モジュールが管理） |
 | GitHub Copilot（VS Code） | `modules/home/copilot/` | `~/.copilot/instructions/dotfiles-agents.instructions.md`（frontmatter付き実ファイル） |
 | Cursor | 対象外 | ホームディレクトリ直下にグローバル指示ファイルの仕組みが存在しないため自動配備不可。`/cursor-setup`スキル参照 |
 

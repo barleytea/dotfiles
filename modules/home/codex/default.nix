@@ -4,10 +4,13 @@
   pkgs,
   ...
 }: let
-  # AGENTS.md の OS 別レンダリングは Claude / Gemini / Codex / Copilot で共有する。
+  # 共通 AGENTS.md は Claude / Gemini / Codex / Copilot で共有し、Codex固有の指示を末尾に追加する。
   # import はビルド評価時にファイルを読むため、実行時のホームディレクトリ文字列
   # ではなく、このファイル自身からの相対 Nix パスで参照する必要がある。
   renderedAgents = import ../claude/config/render-agents.nix {inherit pkgs;};
+  renderedCodexAgents = pkgs.runCommand "codex-AGENTS.md" {} ''
+    ${pkgs.coreutils}/bin/cat "${renderedAgents}" "${./AGENTS.md}" > "$out"
+  '';
   awsReadonlyScripts = import ../aws-readonly/scripts.nix {
     inherit pkgs;
     homePath = config.home.homeDirectory;
@@ -117,9 +120,8 @@ in {
       PATH="${pkgs.jq}/bin:$PATH" ${pkgs.bash}/bin/bash "${./merge-hooks.sh}" "$1" "$2"
     ' _ "$codex_dir/hooks.json" "${awsReadonlyHooks}"
 
-    # AGENTS.md は Claude / Gemini と同じ内容（人格・行動原則）を共有する。
-    # Codex はこのファイルをグローバル指示として ~/.codex/AGENTS.md から読む。
-    $DRY_RUN_CMD ${pkgs.coreutils}/bin/ln -sf "${renderedAgents}" "${config.home.homeDirectory}/.codex/AGENTS.md"
+    # 共通指示にCodex固有の指示を追加し、グローバル指示として配備する。
+    $DRY_RUN_CMD ${pkgs.coreutils}/bin/ln -sf "${renderedCodexAgents}" "${config.home.homeDirectory}/.codex/AGENTS.md"
 
     # activation は非対話シェルのため、Codex CLI と marketplace 用 git / jq を PATH に補う。
     $DRY_RUN_CMD ${pkgs.bash}/bin/bash -c '

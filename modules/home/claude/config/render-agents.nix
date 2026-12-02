@@ -4,8 +4,8 @@
 # gh 認証セクションは OS で内容が違うため、テンプレ内のマーカー区間を差し替える。
 # マーカー: <!-- gh-auth-section:begin ... --> ... <!-- gh-auth-section:end -->
 #
-# Claude (CLAUDE.md) / Gemini (GEMINI.md) / Codex (AGENTS.md) / Copilot
-# (instructions) はすべてこの関数が返す同一のレンダリング結果を参照する。
+# Claude (CLAUDE.md) / Gemini (GEMINI.md) / Copilot (instructions) はこの
+# 関数が返す共通のレンダリング結果を参照する。Codexは専用指示を追加して使う。
 {pkgs}: let
   ghAuthBeginMarker = "<!-- gh-auth-section:begin (rendered by modules/home/claude/default.nix) -->";
   ghAuthEndMarker = "<!-- gh-auth-section:end -->";
